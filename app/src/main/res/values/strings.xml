@@ -50,7 +50,7 @@
     <string name="main_action_label">Что запускать</string>
     <string name="btn_change">Изменить</string>
     <string name="card_action_hint">Приложение, ярлык приложения или одно из спец-действий: фонарик, камера, VPN или меню действий. Для ярлыков нужны Android 11+ и Shizuku API 13+, запущенный через ADB (без root).</string>
-    <string name="action_none_selected">Не выбрано</string>
+    <string name="action_none_selected">Не установлено</string>
     <string name="subtitle_not_set">Не задано</string>
 
     <!-- Пресеты -->
@@ -220,6 +220,9 @@
     <string name="log_torch_on">Фонарик ВКЛЮЧЁН</string>
     <string name="log_torch_off">Фонарик выключен</string>
     <string name="log_torch_error">Ошибка фонарика: %1$s</string>
+    <string name="log_torch_unavailable">Вспышка недоступна</string>
+    <string name="log_torch_status_timeout">Не получен статус вспышки</string>
+    <string name="log_torch_confirmation_timeout">Изменение состояния вспышки не подтверждено</string>
     <string name="log_camera_not_found">Камера не найдена на устройстве</string>
     <string name="log_camera_ok">Камера запущена</string>
 
