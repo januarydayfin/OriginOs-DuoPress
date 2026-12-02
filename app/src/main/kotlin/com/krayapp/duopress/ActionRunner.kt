@@ -7,15 +7,38 @@ import android.content.pm.ResolveInfo
 import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.provider.MediaStore
+import com.krayapp.duopress.platform.CameraManagerTorchPlatform
+import com.krayapp.duopress.platform.TorchPlatform
+import com.krayapp.duopress.platform.TorchState
 import java.lang.reflect.InvocationTargetException
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Общий исполнитель действий для системной точки входа Vivo и меню. */
 class ActionRunner private constructor() {
     companion object {
+        private const val TORCH_STATUS_TIMEOUT_MS = 1_000L
+        private const val TORCH_RESYNC_WINDOW_MS = 1_000L
+        private val torchMutex = Mutex()
+        private val unconfirmedTorchModes = mutableMapOf<String, UnconfirmedTorchMode>()
+
         /** Убирает только крайние символы U+0000..U+0020, как Java String.trim(). */
         @JvmStatic
         fun normalize(id: String?): String? = id?.trim { it <= ' ' }?.takeIf(String::isNotEmpty)
@@ -105,8 +128,8 @@ class ActionRunner private constructor() {
             return result
         }
 
-        private fun runSpecial(context: Context, id: String, sourceIntent: Intent?): String = when (id) {
-            PrefsHelper.SPECIAL_TORCH -> toggleFlashlight(context, sourceIntent, id)
+        private suspend fun runSpecial(context: Context, id: String, sourceIntent: Intent?): String = when (id) {
+            PrefsHelper.SPECIAL_TORCH -> toggleFlashlight(context = context, sourceIntent = sourceIntent, targetPkg = id)
             PrefsHelper.SPECIAL_CAMERA -> launchCamera(context, sourceIntent, id)
             PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> {
                 val status = context.getString(R.string.action_circle_unavailable)
@@ -142,39 +165,133 @@ class ActionRunner private constructor() {
             }
         }
 
+        /**
+         * Переключает фонарик по свежему статусу Android и записывает подтверждённый результат или ошибку.
+         *
+         * @param context контекст для доступа к сервису камеры и журналу
+         * @param sourceIntent исходное событие жеста или меню для журнала
+         * @param targetPkg идентификатор действия для журнала
+         * @return локализованный статус переключения или причина ошибки
+         * @throws CancellationException если запрос отменён
+         */
         @JvmStatic
-        fun toggleFlashlight(context: Context, sourceIntent: Intent?, targetPkg: String?): String {
+        suspend fun toggleFlashlight(context: Context, sourceIntent: Intent?, targetPkg: String?): String {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
                 val msg = context.getString(R.string.log_torch_api)
-                PrefsHelper.saveTriggerLog(context, sourceIntent, targetPkg, msg)
+                PrefsHelper.saveTriggerLog(context = context, intent = sourceIntent, launchedTarget = targetPkg, status = msg)
                 return msg
             }
             val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager?
             if (cm == null) {
                 val msg = context.getString(R.string.log_torch_no_manager)
-                PrefsHelper.saveTriggerLog(context, sourceIntent, targetPkg, msg)
+                PrefsHelper.saveTriggerLog(context = context, intent = sourceIntent, launchedTarget = targetPkg, status = msg)
                 return msg
             }
-            try {
-                val ids: Array<String>? = cm.cameraIdList
-                if (ids.isNullOrEmpty()) {
-                    val msg = context.getString(R.string.log_torch_no_flash)
-                    PrefsHelper.saveTriggerLog(context, sourceIntent, targetPkg, msg)
-                    return msg
-                }
-                val currentlyOn = PrefsHelper.isTorchOn(context)
-                val next = !currentlyOn
-                cm.setTorchMode(ids[0], next)
-                PrefsHelper.setTorchOn(context, next)
-                val msg = context.getString(if (next) R.string.log_torch_on else R.string.log_torch_off)
-                PrefsHelper.saveTriggerLog(context, sourceIntent, targetPkg, msg)
-                return msg
+            return toggleFlashlight(
+                context = context,
+                sourceIntent = sourceIntent,
+                targetPkg = targetPkg,
+                platform = CameraManagerTorchPlatform(cameraManager = cm),
+            )
+        }
+
+        /**
+         * Сериализует чтение, переключение и подтверждение вспышки, не используя сохранённый флаг.
+         *
+         * После отправки команды подтверждение ожидается даже при отмене инициатора.
+         * Если подтверждение не пришло, запросы, начатые в пределах защитного окна,
+         * не переключают вспышку по противоположному снимку. После окна новый запрос
+         * снова принимает первый статус камеры.
+         *
+         * @param context контекст для локализации статуса и записи журнала
+         * @param sourceIntent исходное событие для журнала
+         * @param targetPkg идентификатор действия для журнала
+         * @param platform источник текущего статуса и получатель команды переключения
+         * @return записанный в журнал статус
+         * @throws CancellationException если запрос отменён
+         */
+        internal suspend fun toggleFlashlight(
+            context: Context,
+            sourceIntent: Intent?,
+            targetPkg: String?,
+            platform: TorchPlatform,
+        ): String = torchMutex.withLock {
+            val status = try {
+                switchTorch(context = context, platform = platform)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                val msg = context.getString(R.string.log_torch_error, safeMsg(e))
-                PrefsHelper.saveTriggerLog(context, sourceIntent, targetPkg, msg)
-                return msg
+                context.getString(R.string.log_torch_error, safeMsg(t = e))
+            }
+            currentCoroutineContext().ensureActive()
+            PrefsHelper.saveTriggerLog(context = context, intent = sourceIntent, launchedTarget = targetPkg, status = status)
+            status
+        }
+
+        private suspend fun switchTorch(context: Context, platform: TorchPlatform): String = supervisorScope {
+            val cameraId = platform.findFlashCameraId()
+                ?: return@supervisorScope context.getString(R.string.log_torch_no_flash)
+            unconfirmedTorchModes.entries.removeAll { it.value.retryAt.hasPassedNow() }
+            val pending = unconfirmedTorchModes[cameraId]?.state
+            val requestScope = this
+            val requestContext = currentCoroutineContext()
+            // Подписка переживает отмену Activity после отправки, но ожидание первого статуса — нет.
+            withContext(context = NonCancellable) {
+                coroutineScope {
+                    val subscription = platform.states(cameraId = cameraId).produceIn(scope = this)
+                    val states = subscription.receiveAsFlow()
+                    val initialState = requestScope.async {
+                        withTimeoutOrNull(timeMillis = TORCH_STATUS_TIMEOUT_MS) {
+                            states.firstOrNull { pending == null || it == pending || it == TorchState.Unavailable }
+                        }
+                    }
+                    try {
+                        val expected = when (initialState.await()) {
+                            TorchState.On -> TorchState.Off
+                            TorchState.Off -> TorchState.On
+                            TorchState.Unavailable -> return@coroutineScope torchError(
+                                context = context,
+                                reason = R.string.log_torch_unavailable,
+                            )
+                            null -> {
+                                val reason = if (pending == null) {
+                                    R.string.log_torch_status_timeout
+                                } else {
+                                    R.string.log_torch_confirmation_timeout
+                                }
+                                return@coroutineScope torchError(context = context, reason = reason)
+                            }
+                        }
+                        unconfirmedTorchModes.remove(key = cameraId)
+                        requestContext.ensureActive()
+                        platform.setTorchMode(
+                            cameraId = cameraId,
+                            enabled = expected == TorchState.On,
+                            requestContext = requestContext,
+                        )
+                        unconfirmedTorchModes[cameraId] = UnconfirmedTorchMode(
+                            state = expected,
+                            retryAt = TimeSource.Monotonic.markNow() +
+                                (TORCH_STATUS_TIMEOUT_MS + TORCH_RESYNC_WINDOW_MS).milliseconds,
+                        )
+                        val confirmed = withTimeoutOrNull(timeMillis = TORCH_STATUS_TIMEOUT_MS) {
+                            states.firstOrNull { it == expected }
+                        }
+                        if (confirmed == null) {
+                            return@coroutineScope torchError(context = context, reason = R.string.log_torch_confirmation_timeout)
+                        }
+                        unconfirmedTorchModes.remove(key = cameraId)
+                        context.getString(if (confirmed == TorchState.On) R.string.log_torch_on else R.string.log_torch_off)
+                    } finally {
+                        initialState.cancel()
+                        subscription.cancel()
+                    }
+                }
             }
         }
+
+        private fun torchError(context: Context, reason: Int): String =
+            context.getString(R.string.log_torch_error, context.getString(reason))
 
         /** Сначала пробует защищённую камеру для локскрина, затем обычную. */
         @JvmStatic
@@ -342,6 +459,8 @@ class ActionRunner private constructor() {
         }
     }
 }
+
+private data class UnconfirmedTorchMode(val state: TorchState, val retryAt: TimeMark)
 
 /**
  * Выбирает статус для журнала: на Android 11 LauncherApps не подтверждает открытие окна.

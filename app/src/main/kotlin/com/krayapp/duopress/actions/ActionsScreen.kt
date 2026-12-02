@@ -212,7 +212,7 @@ private fun LockscreenScreenPreview() {
 @Composable
 private fun previewActionsState() = ActionsState(
     settings = SettingsSnapshot(
-        targetId = PrefsHelper.DEFAULT_TARGET_PACKAGE,
+        targetId = "ru.nspk.mirpay",
         lockscreenEnabled = true,
         lockscreenActionId = PrefsHelper.SPECIAL_TORCH,
         vibrateEnabled = true,

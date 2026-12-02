@@ -4,12 +4,15 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.krayapp.duopress.ActionRunner
 import com.krayapp.duopress.PrefsHelper
+import com.krayapp.duopress.R
 import com.krayapp.duopress.actions.LegacyActionLabelResolver
+import com.krayapp.duopress.platform.resolveSwipeAction
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -160,7 +163,7 @@ class SettingsCompatibilityTest {
             val repository = SharedPrefsSettingsRepository(context)
             val raw = all.toMap()
             val snapshot = repository.snapshot()
-            assertEquals("ru.nspk.mirpay", snapshot.targetId)
+            assertEquals("", snapshot.targetId)
             assertEquals("special:torch", snapshot.lockscreenActionId)
             assertEquals(20, snapshot.vibrateDurationMs)
             assertEquals("single", snapshot.vibratePattern)
@@ -175,9 +178,66 @@ class SettingsCompatibilityTest {
             assertEquals(500, repository.snapshot().vibrateDurationMs)
 
             PrefsHelper.setTargetPackage(context, null)
-            assertEquals("ru.nspk.mirpay", getString("target_package", null))
+            assertEquals("", getString("target_package", null))
         }
     }
+
+    /** Отсутствующая цель остаётся пустой и не доходит до поиска или запуска приложения. */
+    @Test
+    fun missingPrimaryActionDoesNotLookUpOrLaunchAnApp() = runBlocking {
+        withLegacyPreferences("target_package", "last_trigger_log") {
+            assertTrue(edit().remove("target_package").commit())
+            val snapshot = SharedPrefsSettingsRepository(context = context).snapshot()
+            assertEquals("", snapshot.targetId)
+            assertFalse(contains("target_package"))
+            val noAppAccess = object : ContextWrapper(context) {
+                override fun getPackageManager(): PackageManager = throw AssertionError("Unexpected package lookup")
+                override fun startActivity(intent: Intent) = throw AssertionError("Unexpected app launch")
+            }
+
+            val status = runPrimaryAction(context = noAppAccess, targetId = snapshot.targetId)
+
+            assertEquals(context.getString(R.string.log_reason_not_set), status)
+            assertTrue(PrefsHelper.getLastTriggerLog(context = context).orEmpty().endsWith(suffix = "Target: \nStatus: $status"))
+        }
+    }
+
+    /** Явный Mir Pay передаётся исполнителю без перезаписи исходной строки в настройках. */
+    @Test
+    fun savedMirPayIsStillRoutedToTheAppBranch() = runBlocking {
+        withLegacyPreferences("target_package", "last_trigger_log") {
+            val raw = " \t ru.nspk.mirpay "
+            assertTrue(edit().putString("target_package", raw).commit())
+            val snapshot = SharedPrefsSettingsRepository(context = context).snapshot()
+            assertEquals("ru.nspk.mirpay", snapshot.targetId)
+            assertEquals(raw, getString("target_package", null))
+            var lookedUpPackage = false
+            val noExternalLaunch = object : ContextWrapper(context) {
+                override fun getPackageManager(): PackageManager {
+                    lookedUpPackage = true
+                    return super.getPackageManager()
+                }
+
+                override fun startActivity(intent: Intent) = Unit
+            }
+
+            val status = runPrimaryAction(context = noExternalLaunch, targetId = snapshot.targetId)
+
+            assertTrue(lookedUpPackage)
+            assertTrue(PrefsHelper.getLastTriggerLog(context = context).orEmpty().endsWith(suffix = "Target: ru.nspk.mirpay\nStatus: $status"))
+        }
+    }
+
+    private suspend fun runPrimaryAction(context: Context, targetId: String): String = ActionRunner.runAction(
+        context = context,
+        actionId = resolveSwipeAction(
+            locked = false,
+            lockscreenEnabled = false,
+            lockscreenActionId = PrefsHelper.SPECIAL_TORCH,
+            targetId = targetId,
+        ),
+        sourceIntent = Intent("test.primary"),
+    )
 
     @Test
     fun longLogRetainsOnlyBoundedText() = runBlocking {
