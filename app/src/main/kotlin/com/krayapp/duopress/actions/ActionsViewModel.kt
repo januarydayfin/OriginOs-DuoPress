@@ -7,10 +7,11 @@ import com.krayapp.duopress.data.SettingsChange
 import com.krayapp.duopress.data.SettingsRepository
 import com.krayapp.duopress.data.SettingsSnapshot
 import com.krayapp.duopress.platform.HandlerProbe
-import com.krayapp.duopress.platform.HandlerSnapshot
+import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerStatus
 import com.krayapp.duopress.platform.PlatformCommand
 import com.krayapp.duopress.platform.PlatformRequest
+import com.krayapp.duopress.platform.SwipeRoute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,7 +34,7 @@ data class ActionsState(
     val settings: SettingsSnapshot? = null,
     val targetLabel: String? = null,
     val lockscreenLabel: String? = null,
-    val handler: HandlerSnapshot = HandlerSnapshot(HandlerStatus.Loading, emptyList()),
+    val handler: HandlerRouting = HandlerRouting(),
     val platformRequest: PlatformRequest? = null,
     val platformLaunchFailed: Boolean = false,
     internal val inFlightRequestId: Long? = null,
@@ -44,7 +45,8 @@ data class ActionsState(
 
 sealed interface ActionsIntent {
     data object RefreshHandler : ActionsIntent
-    data object ResolveHandler : ActionsIntent
+    /** Открывает системный выбор для маршрута, рядом с которым пользователь нажал кнопку. */
+    data class ResolveHandler(val route: SwipeRoute) : ActionsIntent
     data class OpenHandlerDetails(val packageName: String) : ActionsIntent
     data object ToggleLockscreen : ActionsIntent
     data class SelectLockscreenAction(val id: String) : ActionsIntent
@@ -86,7 +88,7 @@ class ActionsViewModel(
     fun onIntent(intent: ActionsIntent) {
         when (intent) {
             ActionsIntent.RefreshHandler -> refreshHandler()
-            ActionsIntent.ResolveHandler -> requestPlatformCommand(PlatformCommand.ResolveHandler)
+            is ActionsIntent.ResolveHandler -> requestPlatformCommand(PlatformCommand.ResolveHandler(intent.route))
             is ActionsIntent.OpenHandlerDetails ->
                 requestPlatformCommand(PlatformCommand.OpenAppDetails(intent.packageName))
             ActionsIntent.ToggleLockscreen -> save {
@@ -149,7 +151,7 @@ class ActionsViewModel(
     private fun requestPlatformCommand(command: PlatformCommand) {
         var request: PlatformRequest? = null
         mutableState.update {
-            if (it.platformBusy || !command.matches(it.handler.status)) it
+            if (it.platformBusy || !command.matches(it.handler)) it
             else it.copy(
                 platformRequest = request ?: PlatformRequest.create(command).also { created -> request = created },
                 platformLaunchFailed = false,
@@ -166,9 +168,11 @@ class ActionsViewModel(
     }
 }
 
-private fun PlatformCommand.matches(status: HandlerStatus): Boolean = when (this) {
-    PlatformCommand.ResolveHandler -> status == HandlerStatus.NoSpecificHandler
-    is PlatformCommand.OpenAppDetails -> status is HandlerStatus.OtherApp && status.packageName == packageName
+private fun PlatformCommand.matches(handler: HandlerRouting): Boolean = when (this) {
+    is PlatformCommand.ResolveHandler -> handler[route]?.status == HandlerStatus.NoSpecificHandler
+    is PlatformCommand.OpenAppDetails -> listOf(handler.wallet, handler.baseApp).any {
+        (it?.status as? HandlerStatus.OtherApp)?.packageName == packageName
+    }
     is PlatformCommand.PreviewVibration, PlatformCommand.TestAction,
     PlatformCommand.RequestShortcutPermission, PlatformCommand.OpenShizuku, is PlatformCommand.PreviewMenu -> false
 }

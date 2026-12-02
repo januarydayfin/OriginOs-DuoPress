@@ -39,7 +39,10 @@
 
     <!-- Handler status -->
     <string name="status_default_none">ℹ No default handler yet — trigger the system dialog and pick “Always”</string>
-    <string name="handler_status_registered">Registered NFC_BUS_SWINGSPLASH handlers (%1$d):</string>
+    <string name="handler_route_wallet">Vivo Wallet route</string>
+    <string name="handler_route_base_app">NFC Base App route</string>
+    <string name="handler_route_hint">Android shows which app handles each system intent. To check the gesture on your phone, press the power button twice.</string>
+    <string name="handler_status_registered">Registered handlers (%1$d):</string>
 
     <!-- Card: main action -->
     <string name="card_action_title">Double press action</string>

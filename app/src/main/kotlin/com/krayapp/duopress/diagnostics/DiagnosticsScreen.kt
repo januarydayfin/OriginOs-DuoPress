@@ -29,8 +29,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.krayapp.duopress.R
 import com.krayapp.duopress.platform.HandlerCandidate
+import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerSnapshot
 import com.krayapp.duopress.platform.HandlerStatus
+import com.krayapp.duopress.platform.SwipeRoute
 import com.krayapp.duopress.ui.theme.AppTheme
 
 /**
@@ -65,9 +67,41 @@ fun DiagnosticsScreen(
 
 @Composable
 private fun HandlerSection(state: DiagnosticsUiState, onIntent: (DiagnosticsIntent) -> Unit) {
-    val handler = state.handler
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         DiagnosticsHeading(R.string.card_handler_title)
+        Button(
+            onClick = { onIntent(DiagnosticsIntent.TestAction) },
+            enabled = !state.platformBusy,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(R.string.btn_test))
+        }
+        DiagnosticsHint(R.string.btn_test_hint)
+        SwipeRoute.entries.forEach { route ->
+            state.handler[route]?.let {
+                HandlerRouteSection(route, it, state.canOpenHandlerSettings, onIntent)
+            }
+        }
+        DiagnosticsHint(R.string.handler_route_hint)
+        if (state.platformLaunchFailed) {
+            Text(
+                text = stringResource(R.string.diagnostics_platform_failed),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HandlerRouteSection(
+    route: SwipeRoute,
+    handler: HandlerSnapshot,
+    canOpenSettings: Boolean,
+    onIntent: (DiagnosticsIntent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        DiagnosticsHeading(route.title)
         val summary = when (val status = handler.status) {
             HandlerStatus.Loading -> stringResource(R.string.actions_handler_loading)
             HandlerStatus.ThisApp -> stringResource(R.string.actions_handler_current, stringResource(R.string.app_name))
@@ -79,18 +113,10 @@ private fun HandlerSection(state: DiagnosticsUiState, onIntent: (DiagnosticsInte
         if (handler.status != HandlerStatus.Loading) {
             RegisteredHandlers(handler.candidates)
         }
-        Button(
-            onClick = { onIntent(DiagnosticsIntent.TestAction) },
-            enabled = !state.platformBusy,
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) {
-            Text(stringResource(R.string.btn_test))
-        }
-        DiagnosticsHint(R.string.btn_test_hint)
         if (handler.status == HandlerStatus.NoSpecificHandler) {
             FilledTonalButton(
-                onClick = { onIntent(DiagnosticsIntent.ConfigureHandler) },
-                enabled = state.canOpenHandlerSettings,
+                onClick = { onIntent(DiagnosticsIntent.ConfigureHandler(route)) },
+                enabled = canOpenSettings,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.btn_resolve))
@@ -99,20 +125,13 @@ private fun HandlerSection(state: DiagnosticsUiState, onIntent: (DiagnosticsInte
         }
         if (handler.status != HandlerStatus.Loading) {
             OutlinedButton(
-                onClick = { onIntent(DiagnosticsIntent.OpenAppDetails) },
-                enabled = state.canOpenHandlerSettings,
+                onClick = { onIntent(DiagnosticsIntent.OpenAppDetails(route)) },
+                enabled = canOpenSettings,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(stringResource(R.string.btn_appinfo))
             }
             DiagnosticsHint(R.string.btn_appinfo_hint)
-        }
-        if (state.platformLaunchFailed) {
-            Text(
-                text = stringResource(R.string.diagnostics_platform_failed),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
         }
     }
 }
@@ -179,7 +198,10 @@ private fun DiagnosticsScreenPreview() {
         DiagnosticsScreen(
             state = DiagnosticsUiState(
                 triggerLog = "NFC_BUS_SWINGSPLASH",
-                handler = HandlerSnapshot(HandlerStatus.OtherApp(wallet.packageName, wallet.label), listOf(wallet)),
+                handler = HandlerRouting(
+                    wallet = HandlerSnapshot(HandlerStatus.OtherApp(wallet.packageName, wallet.label), listOf(wallet)),
+                    baseApp = HandlerSnapshot(HandlerStatus.NoSpecificHandler, emptyList()),
+                ),
             ),
             onIntent = {},
         )

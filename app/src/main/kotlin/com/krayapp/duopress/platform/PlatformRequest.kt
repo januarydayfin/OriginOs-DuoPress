@@ -4,7 +4,8 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** Команда, которую может выполнить только Android-хост. */
 sealed interface PlatformCommand {
-    data object ResolveHandler : PlatformCommand
+    /** Запрашивает системный выбор обработчика через неявный интент выбранного маршрута. */
+    data class ResolveHandler(val route: SwipeRoute) : PlatformCommand
     data class OpenAppDetails(val packageName: String) : PlatformCommand
 
     /**
