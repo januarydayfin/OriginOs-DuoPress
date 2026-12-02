@@ -64,6 +64,8 @@ bash gradlew :app:connectedDebugAndroidTest  # эмулятор или устр�
 
 APK появятся в `app/build/outputs/apk/`. Debug-сборка устанавливается отдельно (`com.krayapp.duopress.debug`). Локальная release-сборка без настроенного собственного ключа подписывается debug-ключом; переменные для подписи указаны в [`app/build.gradle`](app/build.gradle). [Матрица проверок миграции](docs/superpowers/plans/2026-11-25-kotlin-compose-mvi-verification.md) показывает, какие сценарии требуют реального vivo или iQOO.
 
+Release использует R8 для обфускации кода и сжатия ресурсов. Для каждой публикуемой версии сохраняйте `app/build/outputs/mapping/release/mapping.txt`: он нужен для расшифровки стектрейсов. Каталог `app/build/` игнорируется Git и не должен попадать в коммиты.
+
 ## English
 
 DuoPress remaps the power-button double press on supported vivo and iQOO phones running OriginOS. Open an app or shortcut, toggle the flashlight or Happ/incy VPN, launch the camera, or show a customizable action menu. You can assign a separate flashlight or camera action to the lock screen. The app supports Android 7.1+; only app shortcuts require Android 11+ and Shizuku API 13+ running as `shell`. The in-app test does not exercise the physical button.
