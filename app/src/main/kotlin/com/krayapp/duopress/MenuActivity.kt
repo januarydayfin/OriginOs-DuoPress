@@ -132,7 +132,7 @@ private suspend fun loadMenuItems(
         val label = when (id) {
             PrefsHelper.SPECIAL_TORCH -> context.getString(R.string.menu_item_torch)
             PrefsHelper.SPECIAL_CAMERA -> context.getString(R.string.menu_item_camera)
-            PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> context.getString(R.string.action_circle_unavailable)
+            PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> context.getString(R.string.name_circle_experimental)
             PrefsHelper.SPECIAL_VPN -> {
                 val client = VpnController.resolveClientPackage(context, settings.vpnClient)
                 val name = client?.let(VpnController::clientLabel) ?: context.getString(R.string.vpn_name_generic)

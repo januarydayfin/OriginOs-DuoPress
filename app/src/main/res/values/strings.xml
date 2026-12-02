@@ -67,7 +67,11 @@
     <!-- Имена спец-действий -->
     <string name="name_torch">Фонарик</string>
     <string name="name_camera">Камера</string>
-    <string name="action_circle_unavailable">Circle to Search — недоступно</string>
+    <string name="name_circle_experimental">Circle to Search (эксперимент)</string>
+    <string name="log_circle_requested">Circle to Search: запрос принят ассистентом</string>
+    <string name="log_circle_rejected">Circle to Search: ассистент не открыл сессию</string>
+    <string name="log_circle_failed">Circle to Search: %1$s</string>
+    <string name="log_circle_locked">Circle to Search: сначала разблокируйте устройство</string>
     <string name="name_vpn">Переключить VPN</string>
     <string name="name_vpn_short">VPN: %1$s</string>
     <string name="name_menu">Меню действий</string>

@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 /**
- * Переиспользует Shizuku UserService в процессе DuoPress и выполняет операции с ярлыками в фоне.
+ * Переиспользует Shizuku UserService в процессе DuoPress для фоновых вызовов.
  *
  * @param context контекст для имени пакета и компонента сервиса; клиент не удерживает Activity.
  * @param dispatcher диспетчер чтения и запуска ярлыков после подключения.
@@ -35,7 +35,7 @@ internal class ShortcutServiceClient(
         .tag("duopress-shortcuts-${Process.myUid()}")
         .processNameSuffix("shortcuts")
         .daemon(false)
-        .version(1)
+        .version(2)
 
     private val connection = ShortcutServiceConnection(::bind, { it.asBinder().isBinderAlive })
 
@@ -45,6 +45,8 @@ internal class ShortcutServiceClient(
 
     suspend fun getShortcutIcon(shortcut: ShortcutInfo, densityDpi: Int, sizePx: Int): Bitmap? =
         withService { it.getShortcutIcon(shortcut, densityDpi, sizePx) }
+
+    suspend fun requestCircleToSearch(): Boolean = withService { it.requestCircleToSearch() }
 
     /**
      * Отправляет запрос на запуск ярлыка, не дублируя его при отмене после подготовки.

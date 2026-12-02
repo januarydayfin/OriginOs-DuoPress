@@ -1,5 +1,6 @@
 package com.krayapp.duopress
 
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.provider.MediaStore
 import com.krayapp.duopress.platform.CameraManagerTorchPlatform
+import com.krayapp.duopress.platform.ShortcutServiceClient
 import com.krayapp.duopress.platform.TorchPlatform
 import com.krayapp.duopress.platform.TorchState
 import java.lang.reflect.InvocationTargetException
@@ -131,11 +133,7 @@ class ActionRunner private constructor() {
         private suspend fun runSpecial(context: Context, id: String, sourceIntent: Intent?): String = when (id) {
             PrefsHelper.SPECIAL_TORCH -> toggleFlashlight(context = context, sourceIntent = sourceIntent, targetPkg = id)
             PrefsHelper.SPECIAL_CAMERA -> launchCamera(context, sourceIntent, id)
-            PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> {
-                val status = context.getString(R.string.action_circle_unavailable)
-                PrefsHelper.saveTriggerLog(context, sourceIntent, id, status)
-                status
-            }
+            PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> requestCircleToSearch(context, sourceIntent, id)
             PrefsHelper.SPECIAL_VPN -> {
                 val clientSetting = PrefsHelper.getVpnClient(context)
                 val vpnResult = VpnController.controlVpn(context, clientSetting, "toggle")
@@ -163,6 +161,24 @@ class ActionRunner private constructor() {
                 PrefsHelper.saveTriggerLog(context, sourceIntent, id, unknown)
                 unknown
             }
+        }
+
+        private suspend fun requestCircleToSearch(context: Context, sourceIntent: Intent?, id: String): String {
+            val status = try {
+                val statusRes = when {
+                    context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true ->
+                        R.string.log_circle_locked
+                    ShortcutServiceClient.get(context).requestCircleToSearch() -> R.string.log_circle_requested
+                    else -> R.string.log_circle_rejected
+                }
+                context.getString(statusRes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                context.getString(R.string.log_circle_failed, safeMsg(e))
+            }
+            PrefsHelper.saveTriggerLog(context, sourceIntent, id, status)
+            return status
         }
 
         /**

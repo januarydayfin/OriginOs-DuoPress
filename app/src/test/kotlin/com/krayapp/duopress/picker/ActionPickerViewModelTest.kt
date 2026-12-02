@@ -32,7 +32,7 @@ class ActionPickerViewModelTest : PickerViewModelTestFixture() {
     @Test
     fun presetsContainOnlyBuiltInSpecialActions() {
         assertEquals(
-            setOf("special:torch", "special:camera", "special:vpn", "special:menu"),
+            setOf("special:torch", "special:camera", "special:vpn", "special:menu", "special:circle_to_search"),
             ActionPreset.entries.map { it.id }.toSet(),
         )
     }

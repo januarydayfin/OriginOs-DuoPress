@@ -63,7 +63,11 @@
     <!-- Special action names -->
     <string name="name_torch">Flashlight</string>
     <string name="name_camera">Camera</string>
-    <string name="action_circle_unavailable">Circle to Search — unavailable</string>
+    <string name="name_circle_experimental">Circle to Search (experimental)</string>
+    <string name="log_circle_requested">Circle to Search: assistant accepted the request</string>
+    <string name="log_circle_rejected">Circle to Search: assistant did not open a session</string>
+    <string name="log_circle_failed">Circle to Search: %1$s</string>
+    <string name="log_circle_locked">Circle to Search: unlock your device first</string>
     <string name="name_vpn">Toggle VPN</string>
     <string name="name_vpn_short">VPN: %1$s</string>
     <string name="name_menu">Action menu</string>
