@@ -38,7 +38,7 @@ open class PrefsHelper {
         const val APP_PREFIX = "app:"
         const val MAX_MENU_ITEMS = 16
 
-        const val DEFAULT_TARGET_PACKAGE = "ru.nspk.mirpay"
+        const val DEFAULT_TARGET_PACKAGE = ""
         const val DEFAULT_LOCKSCREEN_ACTION = SPECIAL_TORCH
         const val DEFAULT_VIBRATE_DURATION_MS = 40
 
@@ -58,7 +58,7 @@ open class PrefsHelper {
          * Читает целевое действие, не меняя значение в файле.
          *
          * @param context контекст установленного варианта приложения
-         * @return сохранённая цель без крайних ASCII-пробелов и управляющих символов либо Mir Pay
+         * @return сохранённая цель после прежнего ASCII-trim или пустая строка, если цель не задана
          */
         @JvmStatic
         fun getTargetPackage(context: Context): String {
@@ -70,7 +70,7 @@ open class PrefsHelper {
          * Сохраняет цель, обрезая её по прежним правилам.
          *
          * @param context контекст установленного варианта приложения
-         * @param pkg цель для запуска; `null` сохраняет цель по умолчанию
+         * @param pkg цель для запуска; `null` сохраняет пустую строку («не установлено»)
          */
         @JvmStatic
         fun setTargetPackage(context: Context, pkg: String?) {

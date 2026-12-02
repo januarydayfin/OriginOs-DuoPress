@@ -99,6 +99,18 @@ class ComposeAppIntegrationTest {
         compose.onNode(text(R.string.switch_vibrate)).assertDoesNotExist()
     }
 
+    /** Проверяет карточку основного действия при отсутствии записи в настройках. */
+    @Test
+    fun missingPrimaryActionIsDisplayedWithoutWritingDefault() {
+        assertTrue(prefs.edit().remove("target_package").commit())
+        launch()
+
+        val card = text(label = R.string.actions_double_press) and text(label = R.string.action_none_selected)
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(card).assertIsDisplayed()
+        assertTrue(!prefs.contains("target_package"))
+    }
+
     @Test
     fun navigatePickReturnAndSeeCommittedAction() {
         assertTrue(prefs.edit().putString("target_package", "special:camera").commit())
