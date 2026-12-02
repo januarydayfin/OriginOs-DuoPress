@@ -12,12 +12,14 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
@@ -647,12 +649,23 @@ class ComposeAppIntegrationTest {
         openActionPicker()
         awaitText(R.string.name_shortcuts)
         awaitShortcutInstallHint()
+        val shortcutTile = text(R.string.name_shortcuts)
+        val shortcutPixels = compose.onNode(shortcutTile).captureToImage().toPixelMap()
         val circle = text(R.string.name_circle_to_search)
         compose.onNode(hasScrollAction()).performScrollToNode(circle)
-        compose.onNode(circle).assertIsNotEnabled()
+        val circlePixels = compose.onNode(circle).captureToImage().toPixelMap()
+        assertEquals(
+            shortcutPixels[shortcutPixels.width * 9 / 10, shortcutPixels.height / 2],
+            circlePixels[circlePixels.width * 9 / 10, circlePixels.height / 2],
+        )
+        compose.onNode(circle).performClick()
+        awaitText(R.string.shortcut_install_title)
+        compose.onNode(text(R.string.shortcut_install_market)).assertIsDisplayed()
+        compose.onNode(text(R.string.btn_close)).performClick()
+        compose.onNode(heading(R.string.picker_title_main)).assertIsDisplayed()
 
-        val tile = compose.onNode(text(R.string.name_shortcuts))
-        compose.onNode(hasScrollAction()).performScrollToNode(text(R.string.name_shortcuts))
+        val tile = compose.onNode(shortcutTile)
+        compose.onNode(hasScrollAction()).performScrollToNode(shortcutTile)
         val click = tile.fetchSemanticsNode().config[SemanticsActions.OnClick]
         assertEquals(context.getString(R.string.shortcut_install_explain), click.label)
         compose.runOnIdle { checkNotNull(click.action).invoke() }
@@ -681,21 +694,30 @@ class ComposeAppIntegrationTest {
 
         val circle = text(R.string.name_circle_to_search)
         compose.onNode(hasScrollAction()).performScrollToNode(circle)
-        compose.onNode(circle).assertIsNotEnabled().assertIsSelected()
+        val unavailableCircle = circle and shortcutInstallHint()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(unavailableCircle).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(unavailableCircle).assertIsSelected().performClick()
+        awaitText(R.string.shortcut_install_required)
+        compose.onNode(text(R.string.circle_open_shortcuts)).performClick()
+        compose.onNode(heading(R.string.shortcut_picker_title)).assertIsDisplayed()
+        clickBack()
+        assertEquals("special:circle_to_search", prefs.getString("target_package", null))
         compose.onNode(text(R.string.name_camera) and isEnabled()).assertIsDisplayed()
 
         scenario.moveToState(Lifecycle.State.STARTED)
         status.set(ShizukuShortcuts.Status.OK)
         scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitUntil(5_000) {
-            compose.onAllNodes(circle and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(circle and isEnabled() and shortcutInstallHint().not()).fetchSemanticsNodes().isNotEmpty()
         }
 
         scenario.moveToState(Lifecycle.State.STARTED)
         status.set(ShizukuShortcuts.Status.UNAVAILABLE)
         scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitUntil(5_000) {
-            compose.onAllNodes(circle and isEnabled().not()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(unavailableCircle).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(circle).assertIsSelected()
         assertEquals("special:circle_to_search", prefs.getString("target_package", null))
@@ -718,13 +740,15 @@ class ComposeAppIntegrationTest {
             openMenuEditor()
             compose.onNode(hasContentDescription(context.getString(R.string.editor_add_action))).performClick()
             val circle = text(R.string.name_circle_to_search)
-            compose.onNode(circle).assertIsNotEnabled()
+            compose.onNode(circle).performClick()
+            awaitText(R.string.shortcut_install_required)
+            compose.onNode(text(R.string.btn_close)).performClick()
             assertEquals("[]", prefs.getString("menu_items_json", null))
 
             scenario.moveToState(Lifecycle.State.STARTED)
             status.set(ShizukuShortcuts.Status.OK)
             scenario.moveToState(Lifecycle.State.RESUMED)
-            val enabledCircle = circle and isEnabled() and hasClickAction()
+            val enabledCircle = circle and isEnabled() and hasClickAction() and shortcutInstallHint().not()
             compose.waitUntil(5_000) { compose.onAllNodes(enabledCircle).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(enabledCircle).performClick()
             compose.waitUntil(5_000) {

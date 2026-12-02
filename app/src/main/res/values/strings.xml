@@ -68,6 +68,9 @@
     <string name="name_torch">Фонарик</string>
     <string name="name_camera">Камера</string>
     <string name="name_circle_to_search">Circle to Search</string>
+    <string name="circle_install_message">Для Circle to Search нужен Shizuku.</string>
+    <string name="circle_shizuku_access_message">Запустите Shizuku через беспроводную отладку или ADB и выдайте DuoPress разрешение в разделе «Ярлыки».</string>
+    <string name="circle_open_shortcuts">Открыть ярлыки</string>
     <string name="log_circle_requested">Circle to Search: запрос принят ассистентом</string>
     <string name="log_circle_rejected">Circle to Search: ассистент не открыл сессию</string>
     <string name="log_circle_failed">Circle to Search: %1$s</string>

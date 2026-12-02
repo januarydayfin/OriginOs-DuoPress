@@ -47,6 +47,7 @@ import com.krayapp.duopress.ShortcutAction
 import com.krayapp.duopress.platform.AppEntry
 import com.krayapp.duopress.ui.common.ActionTile
 import com.krayapp.duopress.ui.common.AppIcon
+import com.krayapp.duopress.ui.common.CircleToSearchTile
 import com.krayapp.duopress.ui.common.ShortcutActionTile
 import com.krayapp.duopress.ui.theme.AppTheme
 
@@ -57,7 +58,7 @@ import com.krayapp.duopress.ui.theme.AppTheme
  * @param onOpenApps открывает список приложений в отдельном маршруте.
  * @param onOpenShortcuts открывает выбор ярлыка в отдельном маршруте.
  * @param shizukuInstalled наличие пакета Shizuku; `null`, пока идёт проверка.
- * @param circleToSearchEnabled доступно ли действие с текущим разрешением Shizuku.
+ * @param shizukuAccess доступен ли сервис Shizuku с разрешением; `null`, пока идёт проверка.
  * @param onOpenShizukuStore открывает страницу установки и сообщает, удалось ли это.
  * @param isActive проверяет, может ли экран ещё принимать действия во время перехода.
  * @param modifier модификатор прокручиваемой области экрана.
@@ -68,7 +69,7 @@ fun ActionPickerScreen(
     onOpenApps: () -> Unit,
     onOpenShortcuts: () -> Unit,
     shizukuInstalled: Boolean?,
-    circleToSearchEnabled: Boolean,
+    shizukuAccess: Boolean?,
     onOpenShizukuStore: () -> Boolean,
     isActive: () -> Boolean,
     modifier: Modifier = Modifier,
@@ -80,7 +81,7 @@ fun ActionPickerScreen(
         onOpenApps = onOpenApps,
         onOpenShortcuts = onOpenShortcuts,
         shizukuInstalled = shizukuInstalled,
-        circleToSearchEnabled = circleToSearchEnabled,
+        shizukuAccess = shizukuAccess,
         onOpenShizukuStore = onOpenShizukuStore,
         modifier = modifier,
     )
@@ -114,7 +115,7 @@ private fun ActionPickerContent(
     onOpenApps: () -> Unit,
     onOpenShortcuts: () -> Unit,
     shizukuInstalled: Boolean?,
-    circleToSearchEnabled: Boolean = false,
+    shizukuAccess: Boolean? = null,
     onOpenShizukuStore: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -151,14 +152,29 @@ private fun ActionPickerContent(
         items(presetTileRows, key = { it.first().preset.id }, contentType = { "preset_row" }) { row ->
             PickerTileRow {
                 row.forEach { tile ->
-                    ActionTile(
-                        label = tile.label,
-                        icon = tile.icon,
-                        modifier = Modifier.weight(1f),
-                        enabled = canPick && (tile.preset != ActionPreset.CircleToSearch || circleToSearchEnabled),
-                        selected = tile.preset.id == state.targetId,
-                        onClick = { onIntent(ActionPickerIntent.PickPreset(tile.preset)) },
-                    )
+                    val select = { onIntent(ActionPickerIntent.PickPreset(tile.preset)) }
+                    val selected = tile.preset.id == state.targetId
+                    if (tile.preset == ActionPreset.CircleToSearch) {
+                        CircleToSearchTile(
+                            modifier = Modifier.weight(1f),
+                            enabled = canPick,
+                            installed = shizukuInstalled,
+                            shizukuAccess = shizukuAccess,
+                            selected = selected,
+                            onOpenStore = onOpenShizukuStore,
+                            onOpenShortcuts = onOpenShortcuts,
+                            onSelect = select,
+                        )
+                    } else {
+                        ActionTile(
+                            label = tile.label,
+                            icon = tile.icon,
+                            modifier = Modifier.weight(1f),
+                            enabled = canPick,
+                            selected = selected,
+                            onClick = select,
+                        )
+                    }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }

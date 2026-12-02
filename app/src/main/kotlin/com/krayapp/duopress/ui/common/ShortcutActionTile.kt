@@ -1,5 +1,7 @@
 package com.krayapp.duopress.ui.common
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -43,13 +45,82 @@ internal fun ShortcutActionTile(
     selected: Boolean = false,
     onOpenShortcuts: () -> Unit,
     onOpenStore: () -> Boolean,
+) = ShizukuActionTile(
+    label = R.string.name_shortcuts,
+    icon = R.drawable.ic_action_shortcut,
+    modifier = modifier,
+    enabled = enabled,
+    available = installed,
+    selected = selected,
+    opensPicker = true,
+    onAvailable = onOpenShortcuts,
+    explanation = { onClose -> ShizukuInstallDialog(onClose, onOpenStore) },
+)
+
+/** Открывает пояснение о Shizuku, пока Circle to Search нельзя назначить или добавить. */
+@Composable
+internal fun CircleToSearchTile(
+    modifier: Modifier,
+    enabled: Boolean,
+    installed: Boolean?,
+    shizukuAccess: Boolean?,
+    selected: Boolean = false,
+    alreadyAdded: Boolean = false,
+    onOpenStore: () -> Boolean,
+    onOpenShortcuts: () -> Unit,
+    onSelect: () -> Unit,
+) = ShizukuActionTile(
+    label = R.string.name_circle_to_search,
+    icon = R.drawable.ic_action_search,
+    modifier = modifier,
+    enabled = enabled && !alreadyAdded,
+    available = if (installed == true) shizukuAccess else installed,
+    selected = selected,
+    alreadyAdded = alreadyAdded,
+    onAvailable = onSelect,
+    explanation = { onClose ->
+        if (installed == false) {
+            ShizukuInstallDialog(onClose, onOpenStore, message = R.string.circle_install_message)
+        } else {
+            AlertDialog(
+                onDismissRequest = onClose,
+                title = { Text(stringResource(R.string.shortcut_install_required)) },
+                text = { Text(stringResource(R.string.circle_shizuku_access_message)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onClose()
+                        onOpenShortcuts()
+                    }) {
+                        Text(stringResource(R.string.circle_open_shortcuts))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onClose) { Text(stringResource(R.string.btn_close)) }
+                },
+            )
+        }
+    },
+)
+
+@Composable
+private fun ShizukuActionTile(
+    @StringRes label: Int,
+    @DrawableRes icon: Int,
+    modifier: Modifier,
+    enabled: Boolean,
+    available: Boolean?,
+    selected: Boolean = false,
+    alreadyAdded: Boolean = false,
+    opensPicker: Boolean = false,
+    onAvailable: () -> Unit,
+    explanation: @Composable (onClose: () -> Unit) -> Unit,
 ) {
     var showExplanation by rememberSaveable { mutableStateOf(false) }
-    val missing = installed == false
-    val tileModifier = if (missing) {
+    val unavailable = available == false
+    val tileModifier = if (unavailable) {
         val requirement = stringResource(R.string.shortcut_install_required)
         val explain = stringResource(R.string.shortcut_install_explain)
-        // Недоступен выбор ярлыка, но действие «Узнать почему» должно быть доступно.
+        // Недоступен выбор действия, но «Узнать почему» остаётся доступно.
         modifier.semantics {
             role = Role.Button
             stateDescription = requirement
@@ -59,32 +130,37 @@ internal fun ShortcutActionTile(
         modifier
     }
     ActionTile(
-        label = R.string.name_shortcuts,
-        icon = R.drawable.ic_action_shortcut,
+        label = label,
+        icon = icon,
         modifier = tileModifier,
-        enabled = enabled && installed != null,
-        opensPicker = installed == true,
+        enabled = enabled && available != null,
+        opensPicker = opensPicker && available == true,
         selected = selected,
-        muted = missing,
+        alreadyAdded = alreadyAdded,
+        muted = unavailable,
         onClick = {
-            when (installed) {
-                true -> onOpenShortcuts()
+            when (available) {
+                true -> onAvailable()
                 false -> showExplanation = true
                 null -> Unit
             }
         },
     )
 
-    LaunchedEffect(installed) {
-        if (installed == true) showExplanation = false
+    LaunchedEffect(available) {
+        if (available == true) showExplanation = false
     }
-    if (showExplanation && installed != true) {
-        ShizukuInstallDialog(onClose = { showExplanation = false }, onOpenStore = onOpenStore)
+    if (showExplanation && unavailable) {
+        explanation { showExplanation = false }
     }
 }
 
 @Composable
-private fun ShizukuInstallDialog(onClose: () -> Unit, onOpenStore: () -> Boolean) {
+private fun ShizukuInstallDialog(
+    onClose: () -> Unit,
+    onOpenStore: () -> Boolean,
+    @StringRes message: Int = R.string.shortcut_install_message,
+) {
     var openFailed by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
@@ -94,7 +170,7 @@ private fun ShizukuInstallDialog(onClose: () -> Unit, onOpenStore: () -> Boolean
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.shortcut_install_message))
+                Text(stringResource(message))
                 if (openFailed) {
                     Text(
                         stringResource(R.string.shortcut_install_market_failed),

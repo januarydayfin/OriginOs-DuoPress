@@ -48,7 +48,7 @@ import com.krayapp.duopress.ui.theme.AppTheme
  * @param onOpenShortcuts открывает выбор ярлыков.
  * @param onOpenApps открывает выбор приложений.
  * @param shizukuInstalled наличие пакета Shizuku; `null`, пока идёт проверка.
- * @param circleToSearchEnabled можно ли добавить Circle to Search с текущим разрешением Shizuku.
+ * @param shizukuAccess доступен ли сервис Shizuku с разрешением; `null`, пока идёт проверка.
  * @param onOpenShizukuStore открывает страницу установки и сообщает, удалось ли это.
  */
 @Composable
@@ -61,7 +61,7 @@ fun MenuEditorScreen(
     onOpenShortcuts: () -> Unit = {},
     onOpenApps: () -> Unit = {},
     shizukuInstalled: Boolean? = null,
-    circleToSearchEnabled: Boolean = false,
+    shizukuAccess: Boolean? = null,
     onOpenShizukuStore: () -> Boolean = { false },
 ) {
     Box(modifier.fillMaxSize()) {
@@ -74,7 +74,7 @@ fun MenuEditorScreen(
         }
         if (showDialogs && state.picker == MenuPicker.Grid) {
             MenuAddDialog(state, onIntent, onOpenApps, onOpenShortcuts, shizukuInstalled,
-                circleToSearchEnabled, onOpenShizukuStore)
+                shizukuAccess, onOpenShizukuStore)
         }
     }
 }
