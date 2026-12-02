@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -69,12 +70,14 @@ import kotlinx.coroutines.flow.first
  * @property id сохранённое действие для передачи исполнителю.
  * @property fallbackIcon ресурс для спец-действия или для отсутствующего значка.
  * @property appIcon цветной значок приложения; не тонируется.
+ * @property enabled может ли пользователь запустить действие сейчас.
  */
 data class MenuItemUi(
     val id: String,
     val label: String,
     @DrawableRes val fallbackIcon: Int = R.drawable.ic_action_app,
     val appIcon: ImageBitmap? = null,
+    val enabled: Boolean = true,
 )
 
 /**
@@ -207,7 +210,8 @@ private fun MenuActionRow(item: MenuItemUi, enabled: Boolean, onClick: () -> Uni
             }
         },
         modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .alpha(if (item.enabled) 1f else 0.5f)
+            .clickable(enabled = enabled && item.enabled, role = Role.Button, onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     )
 }
@@ -217,6 +221,7 @@ internal fun menuItemIcon(id: String): Int = when (id) {
     PrefsHelper.SPECIAL_TORCH -> R.drawable.ic_action_torch
     PrefsHelper.SPECIAL_CAMERA -> R.drawable.ic_action_camera
     PrefsHelper.SPECIAL_VPN -> R.drawable.ic_action_vpn
+    PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> R.drawable.ic_action_search
     PrefsHelper.SPECIAL_MENU -> R.drawable.ic_action_menu
     else -> R.drawable.ic_action_app
 }

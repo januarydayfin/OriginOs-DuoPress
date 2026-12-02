@@ -67,7 +67,7 @@
     <!-- Имена спец-действий -->
     <string name="name_torch">Фонарик</string>
     <string name="name_camera">Камера</string>
-    <string name="name_circle_experimental">Circle to Search (эксперимент)</string>
+    <string name="name_circle_to_search">Circle to Search</string>
     <string name="log_circle_requested">Circle to Search: запрос принят ассистентом</string>
     <string name="log_circle_rejected">Circle to Search: ассистент не открыл сессию</string>
     <string name="log_circle_failed">Circle to Search: %1$s</string>

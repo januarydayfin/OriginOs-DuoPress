@@ -57,6 +57,7 @@ import com.krayapp.duopress.ui.theme.AppTheme
  * @param onOpenApps открывает список приложений в отдельном маршруте.
  * @param onOpenShortcuts открывает выбор ярлыка в отдельном маршруте.
  * @param shizukuInstalled наличие пакета Shizuku; `null`, пока идёт проверка.
+ * @param circleToSearchEnabled доступно ли действие с текущим разрешением Shizuku.
  * @param onOpenShizukuStore открывает страницу установки и сообщает, удалось ли это.
  * @param isActive проверяет, может ли экран ещё принимать действия во время перехода.
  * @param modifier модификатор прокручиваемой области экрана.
@@ -67,6 +68,7 @@ fun ActionPickerScreen(
     onOpenApps: () -> Unit,
     onOpenShortcuts: () -> Unit,
     shizukuInstalled: Boolean?,
+    circleToSearchEnabled: Boolean,
     onOpenShizukuStore: () -> Boolean,
     isActive: () -> Boolean,
     modifier: Modifier = Modifier,
@@ -78,6 +80,7 @@ fun ActionPickerScreen(
         onOpenApps = onOpenApps,
         onOpenShortcuts = onOpenShortcuts,
         shizukuInstalled = shizukuInstalled,
+        circleToSearchEnabled = circleToSearchEnabled,
         onOpenShizukuStore = onOpenShizukuStore,
         modifier = modifier,
     )
@@ -111,6 +114,7 @@ private fun ActionPickerContent(
     onOpenApps: () -> Unit,
     onOpenShortcuts: () -> Unit,
     shizukuInstalled: Boolean?,
+    circleToSearchEnabled: Boolean = false,
     onOpenShizukuStore: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -151,7 +155,7 @@ private fun ActionPickerContent(
                         label = tile.label,
                         icon = tile.icon,
                         modifier = Modifier.weight(1f),
-                        enabled = canPick,
+                        enabled = canPick && (tile.preset != ActionPreset.CircleToSearch || circleToSearchEnabled),
                         selected = tile.preset.id == state.targetId,
                         onClick = { onIntent(ActionPickerIntent.PickPreset(tile.preset)) },
                     )
@@ -287,7 +291,7 @@ private val presetTileRows = listOf(
     PresetRow(ActionPreset.Camera, R.string.name_camera, R.drawable.ic_action_camera),
     PresetRow(ActionPreset.Vpn, R.string.name_vpn, R.drawable.ic_action_vpn),
     PresetRow(ActionPreset.Menu, R.string.name_menu, R.drawable.ic_action_menu),
-    PresetRow(ActionPreset.CircleToSearch, R.string.name_circle_experimental, R.drawable.ic_action_search),
+    PresetRow(ActionPreset.CircleToSearch, R.string.name_circle_to_search, R.drawable.ic_action_search),
 ).chunked(2)
 
 @Preview(showBackground = true)

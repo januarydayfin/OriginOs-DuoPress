@@ -111,7 +111,7 @@ class SettingsCompatibilityTest {
 
     @Test
     fun missingOrBadMenuGetsSupportedDefaultsWithoutWriting() = runBlocking {
-        val expected = listOf("special:torch", "special:camera", "special:vpn")
+        val expected = listOf("special:torch", "special:camera", "special:vpn", "special:circle_to_search")
         withLegacyPreferences("menu_items_json") {
             val repository = SharedPrefsSettingsRepository(context)
             for (raw in listOf(null, " \t", """{"not":"an array"}""")) {
@@ -124,7 +124,7 @@ class SettingsCompatibilityTest {
     }
 
     @Test
-    fun legacyCircleKeepsItsAssignmentAndResolvesToExperimentalAction() = runBlocking {
+    fun legacyCircleKeepsItsAssignmentsAndResolvesToCircleToSearch() = runBlocking {
         val id = "special:circle_to_search"
         val rawMenu = """[ "special:torch", "$id", "shortcut:pkg:test:Test" ]"""
         val english = context.createConfigurationContext(Configuration().apply {
@@ -135,7 +135,7 @@ class SettingsCompatibilityTest {
             val snapshot = SharedPrefsSettingsRepository(context).snapshot()
             assertEquals(id, snapshot.targetId)
             assertEquals(listOf("special:torch", id, "shortcut:pkg:test:Test"), snapshot.menuItems)
-            assertEquals("Circle to Search (experimental)", LegacyActionLabelResolver(english).resolve(id, "auto"))
+            assertEquals("Circle to Search", LegacyActionLabelResolver(english).resolve(id, "auto"))
             assertEquals(id, getString("target_package", null))
             assertEquals(rawMenu, getString("menu_items_json", null))
         }

@@ -201,6 +201,7 @@ open class PrefsHelper {
                 .put(SPECIAL_TORCH)
                 .put(SPECIAL_CAMERA)
                 .put(SPECIAL_VPN)
+                .put(SPECIAL_CIRCLE_TO_SEARCH)
         }
 
         @JvmStatic

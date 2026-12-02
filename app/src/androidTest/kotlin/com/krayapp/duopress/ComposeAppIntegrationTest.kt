@@ -52,6 +52,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -646,8 +647,12 @@ class ComposeAppIntegrationTest {
         openActionPicker()
         awaitText(R.string.name_shortcuts)
         awaitShortcutInstallHint()
+        val circle = text(R.string.name_circle_to_search)
+        compose.onNode(hasScrollAction()).performScrollToNode(circle)
+        compose.onNode(circle).assertIsNotEnabled()
 
         val tile = compose.onNode(text(R.string.name_shortcuts))
+        compose.onNode(hasScrollAction()).performScrollToNode(text(R.string.name_shortcuts))
         val click = tile.fetchSemanticsNode().config[SemanticsActions.OnClick]
         assertEquals(context.getString(R.string.shortcut_install_explain), click.label)
         compose.runOnIdle { checkNotNull(click.action).invoke() }
@@ -658,6 +663,76 @@ class ComposeAppIntegrationTest {
         compose.onNode(text(R.string.btn_close)).performClick()
         compose.onNode(text(R.string.shortcut_install_title)).assertDoesNotExist()
         compose.onNode(heading(R.string.picker_title_main)).assertIsDisplayed()
+    }
+
+    @Test
+    fun circleToSearchRequiresShizukuAccessAndPreservesSavedAssignment() {
+        val status = AtomicReference(ShizukuShortcuts.Status.PERMISSION_DENIED)
+        val gateway = object : ShortcutGateway {
+            override fun status() = status.get()
+            override suspend fun shortcuts(packageName: String) = emptyList<ShortcutEntry>()
+        }
+        MainActivity.dependenciesOverride = {
+            AppDependencies(it, shortcuts = gateway, isSupportedDevice = { true }, shizukuInstalled = { true })
+        }
+        assertTrue(prefs.edit().putString("target_package", "special:circle_to_search").commit())
+        launch()
+        openActionPicker()
+
+        val circle = text(R.string.name_circle_to_search)
+        compose.onNode(hasScrollAction()).performScrollToNode(circle)
+        compose.onNode(circle).assertIsNotEnabled().assertIsSelected()
+        compose.onNode(text(R.string.name_camera) and isEnabled()).assertIsDisplayed()
+
+        scenario.moveToState(Lifecycle.State.STARTED)
+        status.set(ShizukuShortcuts.Status.OK)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(circle and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        scenario.moveToState(Lifecycle.State.STARTED)
+        status.set(ShizukuShortcuts.Status.UNAVAILABLE)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(circle and isEnabled().not()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(circle).assertIsSelected()
+        assertEquals("special:circle_to_search", prefs.getString("target_package", null))
+    }
+
+    @Test
+    fun menuEditorAddsCircleToSearchOnlyAfterShizukuAccessIsAvailable() {
+        val initialMenu = prefs.getString("menu_items_json", null)
+        try {
+            assertTrue(prefs.edit().putString("menu_items_json", "[]").commit())
+            val status = AtomicReference(ShizukuShortcuts.Status.PERMISSION_DENIED)
+            val gateway = object : ShortcutGateway {
+                override fun status() = status.get()
+                override suspend fun shortcuts(packageName: String) = emptyList<ShortcutEntry>()
+            }
+            MainActivity.dependenciesOverride = {
+                AppDependencies(it, shortcuts = gateway, isSupportedDevice = { true }, shizukuInstalled = { true })
+            }
+            launch()
+            openMenuEditor()
+            compose.onNode(hasContentDescription(context.getString(R.string.editor_add_action))).performClick()
+            val circle = text(R.string.name_circle_to_search)
+            compose.onNode(circle).assertIsNotEnabled()
+            assertEquals("[]", prefs.getString("menu_items_json", null))
+
+            scenario.moveToState(Lifecycle.State.STARTED)
+            status.set(ShizukuShortcuts.Status.OK)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            val enabledCircle = circle and isEnabled() and hasClickAction()
+            compose.waitUntil(5_000) { compose.onAllNodes(enabledCircle).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(enabledCircle).performClick()
+            compose.waitUntil(5_000) {
+                prefs.getString("menu_items_json", null) == """["special:circle_to_search"]"""
+            }
+        } finally {
+            assertTrue(prefs.edit().putString("menu_items_json", initialMenu).commit())
+        }
     }
 
     @Test

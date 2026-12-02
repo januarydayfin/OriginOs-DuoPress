@@ -63,7 +63,7 @@
     <!-- Special action names -->
     <string name="name_torch">Flashlight</string>
     <string name="name_camera">Camera</string>
-    <string name="name_circle_experimental">Circle to Search (experimental)</string>
+    <string name="name_circle_to_search">Circle to Search</string>
     <string name="log_circle_requested">Circle to Search: assistant accepted the request</string>
     <string name="log_circle_rejected">Circle to Search: assistant did not open a session</string>
     <string name="log_circle_failed">Circle to Search: %1$s</string>

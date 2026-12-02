@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.krayapp.duopress.PrefsHelper
 import com.krayapp.duopress.R
 import com.krayapp.duopress.ui.common.ActionTile
 import com.krayapp.duopress.ui.common.ShortcutActionTile
@@ -19,6 +20,7 @@ internal fun MenuAddDialog(
     onOpenApps: () -> Unit,
     onOpenShortcuts: () -> Unit,
     shizukuInstalled: Boolean?,
+    circleToSearchEnabled: Boolean,
     onOpenShizukuStore: () -> Boolean,
 ) {
     val back = { onIntent(MenuEditorIntent.BackFromPicker) }
@@ -48,8 +50,10 @@ internal fun MenuAddDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { id ->
                             val added = state.menuItems.any { sameMenuItem(it, id) }
+                            val enabled = state.canAdd && !added &&
+                                (id != PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH || circleToSearchEnabled)
                             ActionTile(requireNotNull(menuSpecialLabel(id)), menuItemIcon(id), Modifier.weight(1f),
-                                state.canAdd && !added, alreadyAdded = added) { onIntent(MenuEditorIntent.PickSpecial(id)) }
+                                enabled, alreadyAdded = added) { onIntent(MenuEditorIntent.PickSpecial(id)) }
                         }
                     }
                 }

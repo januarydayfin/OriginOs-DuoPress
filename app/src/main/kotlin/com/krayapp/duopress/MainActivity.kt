@@ -145,6 +145,7 @@ private class LauncherSession(val dependencies: AppDependencies) : ViewModel() {
 private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost) {
     var warnAboutVendor by rememberSaveable { mutableStateOf(session.dependencies.shouldWarnAboutVendor()) }
     var shizukuInstalled by remember { mutableStateOf<Boolean?>(null) }
+    var shizukuAccess by remember { mutableStateOf(false) }
     val activityLifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(activityLifecycle, session) {
         activityLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -155,6 +156,16 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
             }
         }
     }
+    LaunchedEffect(activityLifecycle, session) {
+        activityLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            try {
+                session.dependencies.shizukuAccess.collect { shizukuAccess = it }
+            } finally {
+                shizukuAccess = false
+            }
+        }
+    }
+    val circleToSearchEnabled = shizukuInstalled == true && shizukuAccess
     AppNavHost(onBack = session::back, menuEditorActions = { entry ->
         val model = session.model<MenuEditorViewModel>(entry)
         val state by model.state.collectAsStateWithLifecycle()
@@ -225,6 +236,7 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
                 MenuEditorScreen(state, model::onIntent, loadIcon = model::icon,
                     showDialogs = lifecycle == Lifecycle.State.RESUMED,
                     shizukuInstalled = shizukuInstalled,
+                    circleToSearchEnabled = circleToSearchEnabled,
                     onOpenShizukuStore = host::openShizukuListing,
                     onOpenApps = {
                         if (navigator.isResumed(entry) && model.state.value.picker == MenuPicker.Grid) {
@@ -274,6 +286,7 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
                         onOpenApps = { openPicker(AppRoute.DoublePressAppPicker) },
                         onOpenShortcuts = { if (shizukuInstalled == true) openPicker(AppRoute.ShortcutPicker) },
                         shizukuInstalled = shizukuInstalled,
+                        circleToSearchEnabled = circleToSearchEnabled,
                         onOpenShizukuStore = host::openShizukuListing,
                         isActive = isActive,
                     )

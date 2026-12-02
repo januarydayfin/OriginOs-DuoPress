@@ -47,10 +47,11 @@ class MenuRulesTest {
     }
 
     @Test
-    fun legacyCircleCanBeRemovedButNotAdded() {
+    fun circleToSearchCanBeAddedOnceAndRemoved() {
         val id = "special:circle_to_search"
-        assertEquals(MenuEditResult.NoChange to emptyList<String>(), edit(emptyList(), MenuEdit.Add(id)))
+        assertEquals(MenuEditResult.Applied to listOf(id), edit(emptyList(), MenuEdit.Add(id)))
         val stored = listOf("special:torch", id)
+        assertEquals(MenuEditResult.Duplicate to stored, edit(stored, MenuEdit.Add(id)))
         assertEquals(stored, visibleMenuItems(stored))
         assertEquals(MenuEditResult.Applied to listOf("special:torch"), edit(stored, MenuEdit.RemoveAt(1, stored)))
     }
