@@ -37,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.krayapp.duopress.platform.AndroidShortcutGateway
 import com.krayapp.duopress.platform.HandlerProbe
+import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerSnapshot
 import com.krayapp.duopress.platform.HandlerStatus
 import com.krayapp.duopress.platform.PermissionSendGate
@@ -541,6 +542,46 @@ class ComposeAppIntegrationTest {
     }
 
     @Test
+    fun diagnosticsConfigureBaseAppSendsItsOwnImplicitIntent() {
+        useHandlerProbe(HandlerProbe {
+            HandlerRouting(
+                wallet = HandlerSnapshot(HandlerStatus.ThisApp, emptyList()),
+                baseApp = HandlerSnapshot(HandlerStatus.NoSpecificHandler, emptyList()),
+            )
+        })
+        launch()
+        tab(R.string.nav_diagnostics).performClick()
+        awaitText(R.string.actions_handler_no_specific)
+        compose.onNode(heading(R.string.handler_route_wallet)).assertExists()
+        compose.onNode(heading(R.string.handler_route_base_app)).assertExists()
+
+        val baseAppAction = "vivo.intent.action.NFC_BASEAPP_SWIPE_ACTIVITY"
+        val intents = captureIntents { null } doWhile {
+            val filter = IntentFilter(baseAppAction).apply { addCategory(Intent.CATEGORY_DEFAULT) }
+            blockWithoutActivityResult(filter) {
+                compose.onNode(text(R.string.btn_resolve)).performScrollTo().performClick()
+                compose.waitForIdle()
+            }
+        }
+        val resolver = intents.single()
+        assertEquals(baseAppAction, resolver.action)
+        assertEquals(setOf(Intent.CATEGORY_DEFAULT), resolver.categories)
+        assertEquals(null, resolver.component)
+        assertEquals(null, resolver.`package`)
+        assertEquals("2", resolver.getStringExtra("lb_from"))
+    }
+
+    @Test
+    fun handlerScreensExplainHowToVerifyThePhysicalGesture() {
+        useHandlerProbe(TestHandlerProbe(HandlerStatus.ThisApp))
+        launch()
+
+        compose.onNode(text(R.string.handler_route_hint)).performScrollTo().assertIsDisplayed()
+        tab(R.string.nav_diagnostics).performClick()
+        compose.onNode(text(R.string.handler_route_hint)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun settingsKeepVibrationAndVpnWithoutAssistantSection() {
         launch()
         tab(R.string.nav_settings).performClick()
@@ -972,9 +1013,9 @@ class ComposeAppIntegrationTest {
 private class TestHandlerProbe(@Volatile var status: HandlerStatus) : HandlerProbe {
     val calls = AtomicInteger()
 
-    override fun inspect(): HandlerSnapshot {
+    override fun inspect(): HandlerRouting {
         calls.incrementAndGet()
-        return HandlerSnapshot(status, emptyList())
+        return HandlerRouting(HandlerSnapshot(status, emptyList()))
     }
 }
 

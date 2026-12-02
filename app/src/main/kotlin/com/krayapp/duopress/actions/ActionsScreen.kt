@@ -41,8 +41,10 @@ import androidx.compose.ui.unit.dp
 import com.krayapp.duopress.PrefsHelper
 import com.krayapp.duopress.R
 import com.krayapp.duopress.data.SettingsSnapshot
+import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerSnapshot
 import com.krayapp.duopress.platform.HandlerStatus
+import com.krayapp.duopress.platform.SwipeRoute
 import com.krayapp.duopress.menu.visibleMenuItems
 import com.krayapp.duopress.ui.navigation.AppRoute
 import com.krayapp.duopress.ui.theme.AppTheme
@@ -71,7 +73,25 @@ fun ActionsScreen(
             style = MaterialTheme.typography.headlineLarge,
             modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
         )
-        HandlerSummary(state, onIntent)
+        SwipeRoute.entries.forEach { route ->
+            state.handler[route]?.let {
+                HandlerSummary(route, it.status, state.platformBusy, onIntent)
+            }
+        }
+        Text(
+            text = stringResource(R.string.handler_route_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        if (state.platformLaunchFailed) {
+            Text(
+                text = stringResource(R.string.actions_platform_launch_failed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         val settings = state.settings
         ActionCard(
             title = stringResource(R.string.actions_double_press),
@@ -100,8 +120,12 @@ fun ActionsScreen(
 }
 
 @Composable
-private fun HandlerSummary(state: ActionsState, onIntent: (ActionsIntent) -> Unit) {
-    val status = state.handler.status
+private fun HandlerSummary(
+    route: SwipeRoute,
+    status: HandlerStatus,
+    platformBusy: Boolean,
+    onIntent: (ActionsIntent) -> Unit,
+) {
     val summary = when (status) {
         HandlerStatus.Loading -> stringResource(R.string.actions_handler_loading)
         HandlerStatus.ThisApp -> stringResource(R.string.actions_handler_current, stringResource(R.string.app_name))
@@ -110,7 +134,7 @@ private fun HandlerSummary(state: ActionsState, onIntent: (ActionsIntent) -> Uni
         HandlerStatus.Unavailable -> stringResource(R.string.actions_handler_unavailable)
     }
     val intent = when (status) {
-        HandlerStatus.NoSpecificHandler -> ActionsIntent.ResolveHandler
+        HandlerStatus.NoSpecificHandler -> ActionsIntent.ResolveHandler(route)
         is HandlerStatus.OtherApp -> ActionsIntent.OpenHandlerDetails(status.packageName)
         else -> null
     }
@@ -118,6 +142,11 @@ private fun HandlerSummary(state: ActionsState, onIntent: (ActionsIntent) -> Uni
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, CardShape).padding(16.dp)
     } else Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)
     Column(panel, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(route.title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() },
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (status == HandlerStatus.ThisApp) {
                 Icon(Icons.Default.CheckCircle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
@@ -132,21 +161,13 @@ private fun HandlerSummary(state: ActionsState, onIntent: (ActionsIntent) -> Uni
         if (intent != null) {
             Button(
                 onClick = { onIntent(intent) },
-                enabled = !state.platformBusy,
+                enabled = !platformBusy,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 val label = if (status == HandlerStatus.NoSpecificHandler) R.string.actions_configure_handler
                 else R.string.actions_open_handler_details
                 Text(stringResource(label))
             }
-        }
-        if (state.platformLaunchFailed) {
-            Text(
-                text = stringResource(R.string.actions_platform_launch_failed),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
         }
     }
 }
@@ -228,5 +249,8 @@ private fun previewActionsState() = ActionsState(
     ),
     targetLabel = stringResource(R.string.preset_mirpay),
     lockscreenLabel = stringResource(R.string.name_torch),
-    handler = HandlerSnapshot(HandlerStatus.ThisApp, emptyList()),
+    handler = HandlerRouting(
+        wallet = HandlerSnapshot(HandlerStatus.ThisApp, emptyList()),
+        baseApp = HandlerSnapshot(HandlerStatus.NoSpecificHandler, emptyList()),
+    ),
 )

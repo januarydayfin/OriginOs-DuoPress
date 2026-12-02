@@ -6,9 +6,11 @@ import com.krayapp.duopress.data.SettingsRepository
 import com.krayapp.duopress.data.SettingsSnapshot
 import com.krayapp.duopress.platform.HandlerCandidate
 import com.krayapp.duopress.platform.HandlerProbe
+import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerSnapshot
 import com.krayapp.duopress.platform.HandlerStatus
 import com.krayapp.duopress.platform.PlatformCommand
+import com.krayapp.duopress.platform.SwipeRoute
 import com.krayapp.duopress.platform.classifyHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,6 +37,7 @@ class ActionsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeSettings()
     private val models = mutableListOf<ActionsViewModel>()
+    private val resolveWallet = ActionsIntent.ResolveHandler(SwipeRoute.Wallet)
 
     @Before
     fun setMain() = Dispatchers.setMain(dispatcher)
@@ -48,25 +51,25 @@ class ActionsViewModelTest {
     @Test
     fun initialStateDoesNotWarn() = runTest {
         val model = model(HandlerStatus.Unavailable)
-        assertEquals(HandlerStatus.Loading, model.state.value.handler.status)
+        assertEquals(HandlerStatus.Loading, model.state.value.handler.wallet.status)
         assertNull(model.state.value.settings)
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         assertNull(model.state.value.platformRequest)
         runCurrent()
-        assertEquals(HandlerStatus.Unavailable, model.state.value.handler.status)
-        model.onIntent(ActionsIntent.ResolveHandler)
+        assertEquals(HandlerStatus.Unavailable, model.state.value.handler.wallet.status)
+        model.onIntent(resolveWallet)
         assertNull(model.state.value.platformRequest)
     }
 
     @Test
     fun singleResolvedSelfRequiresNoSetup() = runTest {
         val self = HandlerCandidate("com.krayapp.duopress.debug", "DuoPress")
-        val probe = HandlerProbe { classifyHandler(self.packageName, self, listOf(self)) }
+        val probe = HandlerProbe { HandlerRouting(classifyHandler(self.packageName, self, listOf(self))) }
         val model = model(probe)
         runCurrent()
 
-        assertEquals(HandlerStatus.ThisApp, model.state.value.handler.status)
-        model.onIntent(ActionsIntent.ResolveHandler)
+        assertEquals(HandlerStatus.ThisApp, model.state.value.handler.wallet.status)
+        model.onIntent(resolveWallet)
         model.onIntent(ActionsIntent.OpenHandlerDetails(self.packageName))
         assertNull(model.state.value.platformRequest)
     }
@@ -74,15 +77,17 @@ class ActionsViewModelTest {
     @Test
     fun otherHandlerRequestsAppDetailsNotImplicitLaunch() = runTest {
         val release = HandlerCandidate("com.krayapp.duopress", "Other installation")
-        val probe = HandlerProbe { classifyHandler("com.krayapp.duopress.debug", release, listOf(release)) }
+        val probe = HandlerProbe {
+            HandlerRouting(classifyHandler("com.krayapp.duopress.debug", release, listOf(release)))
+        }
         val model = model(probe)
         runCurrent()
         assertEquals(
             HandlerStatus.OtherApp(release.packageName, release.label),
-            model.state.value.handler.status,
+            model.state.value.handler.wallet.status,
         )
 
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         model.onIntent(ActionsIntent.OpenHandlerDetails("not.the.current.handler"))
         assertNull(model.state.value.platformRequest)
         model.onIntent(ActionsIntent.OpenHandlerDetails(release.packageName))
@@ -98,15 +103,31 @@ class ActionsViewModelTest {
         val other = HandlerCandidate("org.example.wallet", "Wallet")
         val system = HandlerCandidate("android", "System resolver")
         val probe = HandlerProbe {
-            classifyHandler(self.packageName, system, listOf(self, other, system))
+            HandlerRouting(classifyHandler(self.packageName, system, listOf(self, other, system)))
         }
         val model = model(probe)
         runCurrent()
-        assertEquals(HandlerStatus.NoSpecificHandler, model.state.value.handler.status)
-        assertEquals(listOf(self, other), model.state.value.handler.candidates)
+        assertEquals(HandlerStatus.NoSpecificHandler, model.state.value.handler.wallet.status)
+        assertEquals(listOf(self, other), model.state.value.handler.wallet.candidates)
 
-        model.onIntent(ActionsIntent.ResolveHandler)
-        assertEquals(PlatformCommand.ResolveHandler, model.state.first().platformRequest?.command)
+        model.onIntent(resolveWallet)
+        assertEquals(PlatformCommand.ResolveHandler(SwipeRoute.Wallet), model.state.first().platformRequest?.command)
+    }
+
+    @Test
+    fun chooserRequestUsesOnlyTheSelectedRouteStatus() = runTest {
+        val model = model(HandlerProbe {
+            HandlerRouting(
+                wallet = HandlerSnapshot(HandlerStatus.ThisApp, emptyList()),
+                baseApp = HandlerSnapshot(HandlerStatus.NoSpecificHandler, emptyList()),
+            )
+        })
+        runCurrent()
+
+        model.onIntent(resolveWallet)
+        assertNull(model.state.value.platformRequest)
+        model.onIntent(ActionsIntent.ResolveHandler(SwipeRoute.BaseApp))
+        assertEquals(PlatformCommand.ResolveHandler(SwipeRoute.BaseApp), model.state.value.platformRequest?.command)
     }
 
     @Test
@@ -166,7 +187,7 @@ class ActionsViewModelTest {
 
     @Test
     fun resolvesLabelsAgainWhenSavedTargetChanges() = runTest {
-        val model = model(HandlerProbe { HandlerSnapshot(HandlerStatus.ThisApp, emptyList()) })
+        val model = model(HandlerStatus.ThisApp)
         runCurrent()
         assertEquals("Mir Pay label", model.state.value.targetLabel)
         repository.saved.value = repository.saved.value.copy(targetId = "com.missing.app")
@@ -179,18 +200,18 @@ class ActionsViewModelTest {
         val first = model(HandlerStatus.NoSpecificHandler)
         val second = model(HandlerStatus.NoSpecificHandler)
         runCurrent()
-        first.onIntent(ActionsIntent.ResolveHandler)
+        first.onIntent(resolveWallet)
         val request = first.state.first().platformRequest!!
-        first.onIntent(ActionsIntent.ResolveHandler)
+        first.onIntent(resolveWallet)
         assertEquals(request, first.state.first().platformRequest)
-        second.onIntent(ActionsIntent.ResolveHandler)
+        second.onIntent(resolveWallet)
         val otherId = second.state.value.platformRequest!!.id
 
         assertNotEquals(request.id, otherId)
         assertFalse(second.acknowledgePlatformRequest(request.id))
         assertTrue(first.acknowledgePlatformRequest(request.id))
         assertFalse(first.acknowledgePlatformRequest(request.id))
-        first.onIntent(ActionsIntent.ResolveHandler)
+        first.onIntent(resolveWallet)
         assertNull(first.state.first().platformRequest)
         assertEquals(otherId, second.state.value.platformRequest?.id)
     }
@@ -198,9 +219,9 @@ class ActionsViewModelTest {
     @Test
     fun platformResultMustMatchClaimAndSuccessfulResultRefreshesHandler() = runTest {
         var status: HandlerStatus = HandlerStatus.NoSpecificHandler
-        val model = model(HandlerProbe { HandlerSnapshot(status, emptyList()) })
+        val model = model(HandlerProbe { HandlerRouting(HandlerSnapshot(status, emptyList())) })
         runCurrent()
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         val original = model.state.value.platformRequest!!
         model.onPlatformResult(original.id, launched = false)
         assertFalse(model.state.value.platformLaunchFailed)
@@ -208,7 +229,7 @@ class ActionsViewModelTest {
         model.onPlatformResult(original.id, launched = false)
         assertTrue(model.state.value.platformLaunchFailed)
 
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         val retry = model.state.value.platformRequest!!
         assertTrue(model.acknowledgePlatformRequest(retry.id))
         model.onPlatformResult(original.id, launched = false)
@@ -216,29 +237,29 @@ class ActionsViewModelTest {
         status = HandlerStatus.ThisApp
         model.onPlatformResult(retry.id, launched = true)
         runCurrent()
-        assertEquals(HandlerStatus.ThisApp, model.state.value.handler.status)
+        assertEquals(HandlerStatus.ThisApp, model.state.value.handler.wallet.status)
     }
 
     @Test
     fun resumeInvalidatesQueuedResolutionBeforeProbeCompletes() = runTest {
         val other = HandlerStatus.OtherApp("org.example.wallet", "Wallet")
         var status: HandlerStatus = HandlerStatus.NoSpecificHandler
-        val model = model(HandlerProbe { HandlerSnapshot(status, emptyList()) })
+        val model = model(HandlerProbe { HandlerRouting(HandlerSnapshot(status, emptyList())) })
         runCurrent()
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         val oldRequest = model.state.value.platformRequest!!
 
         status = other
         model.onIntent(ActionsIntent.RefreshHandler)
         // The worker has not been allowed to publish a fresh result.
         assertFalse("Resume must revoke the queued request immediately", model.acknowledgePlatformRequest(oldRequest.id))
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         assertNull(model.state.value.platformRequest)
 
         runCurrent()
-        assertEquals(other, model.state.value.handler.status)
+        assertEquals(other, model.state.value.handler.wallet.status)
         assertFalse(model.acknowledgePlatformRequest(oldRequest.id))
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         assertNull(model.state.value.platformRequest)
         model.onIntent(ActionsIntent.OpenHandlerDetails(other.packageName))
         val freshRequest = model.state.value.platformRequest!!
@@ -250,26 +271,26 @@ class ActionsViewModelTest {
     fun successfulSystemReturnBlocksRepeatTapUntilProbeCompletes() = runTest {
         val other = HandlerStatus.OtherApp("org.example.wallet", "Wallet")
         var status: HandlerStatus = HandlerStatus.NoSpecificHandler
-        val model = model(HandlerProbe { HandlerSnapshot(status, emptyList()) })
+        val model = model(HandlerProbe { HandlerRouting(HandlerSnapshot(status, emptyList())) })
         runCurrent()
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         val launched = model.state.value.platformRequest!!
         assertTrue(model.acknowledgePlatformRequest(launched.id))
 
         status = other
         model.onPlatformResult(launched.id, launched = true)
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         assertNull("Returning from the chooser must not re-enable resolution before the probe", model.state.value.platformRequest)
 
         // onResume may arrive in the same turn as the result.
         model.onIntent(ActionsIntent.RefreshHandler)
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         assertNull(model.state.value.platformRequest)
 
         runCurrent()
-        assertEquals(other, model.state.value.handler.status)
+        assertEquals(other, model.state.value.handler.wallet.status)
         assertFalse(model.acknowledgePlatformRequest(launched.id))
-        model.onIntent(ActionsIntent.ResolveHandler)
+        model.onIntent(resolveWallet)
         assertNull(model.state.value.platformRequest)
     }
 
@@ -297,7 +318,7 @@ class ActionsViewModelTest {
     }
 
     private fun TestScope.model(status: HandlerStatus) =
-        model(HandlerProbe { HandlerSnapshot(status, emptyList()) })
+        model(HandlerProbe { HandlerRouting(HandlerSnapshot(status, emptyList())) })
 
     private fun TestScope.model(probe: HandlerProbe) = ActionsViewModel(
         repository,

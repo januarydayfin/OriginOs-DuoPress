@@ -63,7 +63,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Activity-перехватчик двойного нажатия кнопки питания Vivo (NFC_BUS_SWINGSPLASH) -->
+        <!-- Activity-перехватчик двойного нажатия кнопки питания Vivo. -->
         <activity
             android:name=".SwipeEntryActivity"
             android:exported="true"
@@ -77,7 +77,7 @@
 
             <!-- Те же метаданные Vivo дублируются внутри самой Activity-обработчика:
                  некоторые сборки OriginOS/FuntouchOS ищут com.vivo.wallet.* именно на самом
-                 компоненте-обработчике интента NFC_BUS_SWINGSPLASH. -->
+                 компоненте-обработчике жеста. -->
             <meta-data
                 android:name="com.vivo.wallet.support.typeswing"
                 android:value="true" />
@@ -96,6 +96,10 @@
 
             <intent-filter>
                 <action android:name="vivo.intent.action.NFC_BUS_SWINGSPLASH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="vivo.intent.action.NFC_BASEAPP_SWIPE_ACTIVITY" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

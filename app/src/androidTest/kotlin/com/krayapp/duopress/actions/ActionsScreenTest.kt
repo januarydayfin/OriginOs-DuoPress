@@ -20,8 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.krayapp.duopress.R
 import com.krayapp.duopress.data.SettingsSnapshot
+import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerSnapshot
 import com.krayapp.duopress.platform.HandlerStatus
+import com.krayapp.duopress.platform.SwipeRoute
 import com.krayapp.duopress.ui.navigation.AppRoute
 import com.krayapp.duopress.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -39,7 +41,7 @@ class ActionsScreenTest {
         val opened = mutableListOf<AppRoute>()
         val state = fixture().copy(
             settings = fixture().settings!!.copy(lockscreenEnabled = false),
-            handler = HandlerSnapshot(HandlerStatus.ThisApp, emptyList()),
+            handler = HandlerRouting(HandlerSnapshot(HandlerStatus.ThisApp, emptyList())),
         )
         compose.setContent {
             AppTheme { ActionsScreen(state, onIntent = {}, onOpen = { opened.add(it) }) }
@@ -104,18 +106,23 @@ class ActionsScreenTest {
 
     @Test
     fun handlerCardOffersTheCurrentCommandAndShowsLaunchFailure() {
-        val state = mutableStateOf(fixture().copy(handler = HandlerSnapshot(HandlerStatus.NoSpecificHandler, emptyList())))
+        val state = mutableStateOf(
+            fixture().copy(handler = HandlerRouting(HandlerSnapshot(HandlerStatus.NoSpecificHandler, emptyList()))),
+        )
         val intents = mutableListOf<ActionsIntent>()
         compose.setContent { AppTheme { ActionsScreen(state.value, onIntent = { intents.add(it) }, onOpen = {}) } }
         val resources = compose.activity.resources
         compose.onNodeWithText(resources.getString(R.string.actions_configure_handler)).performClick()
         val other = HandlerStatus.OtherApp("test.handler", "Wallet")
         compose.runOnIdle {
-            state.value = state.value.copy(handler = HandlerSnapshot(other, emptyList()))
+            state.value = state.value.copy(handler = HandlerRouting(HandlerSnapshot(other, emptyList())))
         }
         val details = compose.onNodeWithText(resources.getString(R.string.actions_open_handler_details))
         details.performClick()
-        assertEquals(listOf(ActionsIntent.ResolveHandler, ActionsIntent.OpenHandlerDetails(other.packageName)), intents)
+        assertEquals(
+            listOf(ActionsIntent.ResolveHandler(SwipeRoute.Wallet), ActionsIntent.OpenHandlerDetails(other.packageName)),
+            intents,
+        )
         compose.runOnIdle { state.value = state.value.copy(handlerRefreshing = true, platformLaunchFailed = true) }
         details.assertIsNotEnabled()
         compose.onNodeWithText(resources.getString(R.string.actions_platform_launch_failed)).assertIsDisplayed()

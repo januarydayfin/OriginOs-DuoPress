@@ -43,7 +43,10 @@
 
     <!-- Статус обработчика -->
     <string name="status_default_none">ℹ Обработчик двойного нажатия ещё не зафиксирован — вызовите системный диалог и выберите «Всегда»</string>
-    <string name="handler_status_registered">Зарегистрированные обработчики NFC_BUS_SWINGSPLASH (%1$d):</string>
+    <string name="handler_route_wallet">Маршрут Vivo Wallet</string>
+    <string name="handler_route_base_app">Маршрут NFC Base App</string>
+    <string name="handler_route_hint">Android показывает, кто обработает каждый системный вызов. Чтобы проверить жест на телефоне, дважды нажмите кнопку питания.</string>
+    <string name="handler_status_registered">Зарегистрированные обработчики (%1$d):</string>
 
     <!-- Карточка: действие двойного нажатия -->
     <string name="card_action_title">Действие двойного нажатия</string>

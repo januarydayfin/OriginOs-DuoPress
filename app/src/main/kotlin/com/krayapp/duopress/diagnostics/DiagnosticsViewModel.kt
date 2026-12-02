@@ -6,10 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.krayapp.duopress.data.SettingsChange
 import com.krayapp.duopress.data.SettingsRepository
 import com.krayapp.duopress.platform.HandlerProbe
-import com.krayapp.duopress.platform.HandlerSnapshot
+import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerStatus
 import com.krayapp.duopress.platform.PlatformCommand
 import com.krayapp.duopress.platform.PlatformRequest
+import com.krayapp.duopress.platform.SwipeRoute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,7 +29,7 @@ import kotlinx.coroutines.withContext
  */
 data class DiagnosticsUiState(
     val triggerLog: String? = null,
-    val handler: HandlerSnapshot = HandlerSnapshot(HandlerStatus.Loading, emptyList()),
+    val handler: HandlerRouting = HandlerRouting(),
     val platformRequest: PlatformRequest? = null,
     val platformLaunchFailed: Boolean = false,
     internal val inFlightRequest: PlatformRequest? = null,
@@ -36,14 +37,16 @@ data class DiagnosticsUiState(
 ) {
     internal val platformBusy: Boolean get() = platformRequest != null || inFlightRequest != null
     internal val canOpenHandlerSettings: Boolean
-        get() = !platformBusy && !handlerRefreshing && handler.status != HandlerStatus.Loading
+        get() = !platformBusy && !handlerRefreshing
 }
 
 /** События диагностики. [TestAction] не запускает настройку или проверку текущего назначения. */
 sealed interface DiagnosticsIntent {
     data object Resume : DiagnosticsIntent
-    data object ConfigureHandler : DiagnosticsIntent
-    data object OpenAppDetails : DiagnosticsIntent
+    /** Открывает системный выбор для указанного маршрута. */
+    data class ConfigureHandler(val route: SwipeRoute) : DiagnosticsIntent
+    /** Открывает сведения об обработчике указанного маршрута или о самом DuoPress. */
+    data class OpenAppDetails(val route: SwipeRoute) : DiagnosticsIntent
     data object TestAction : DiagnosticsIntent
     data object ClearLog : DiagnosticsIntent
 }
@@ -83,8 +86,8 @@ class DiagnosticsViewModel(
     fun onIntent(intent: DiagnosticsIntent) {
         when (intent) {
             DiagnosticsIntent.Resume -> refreshHandler()
-            DiagnosticsIntent.ConfigureHandler -> configureHandler()
-            DiagnosticsIntent.OpenAppDetails -> openAppDetails()
+            is DiagnosticsIntent.ConfigureHandler -> configureHandler(intent.route)
+            is DiagnosticsIntent.OpenAppDetails -> openAppDetails(intent.route)
             DiagnosticsIntent.TestAction -> requestPlatformCommand(PlatformCommand.TestAction)
             DiagnosticsIntent.ClearLog -> viewModelScope.launch(dispatcher) {
                 repository.update(SettingsChange.ClearLog)
@@ -129,16 +132,17 @@ class DiagnosticsViewModel(
         if (recheckHandler) startHandlerProbe()
     }
 
-    private fun configureHandler() {
+    private fun configureHandler(route: SwipeRoute) {
         val current = state.value
-        if (!current.canOpenHandlerSettings || current.handler.status != HandlerStatus.NoSpecificHandler) return
-        requestPlatformCommand(PlatformCommand.ResolveHandler)
+        if (!current.canOpenHandlerSettings || current.handler[route]?.status != HandlerStatus.NoSpecificHandler) return
+        requestPlatformCommand(PlatformCommand.ResolveHandler(route))
     }
 
-    private fun openAppDetails() {
+    private fun openAppDetails(route: SwipeRoute) {
         val current = state.value
-        if (!current.canOpenHandlerSettings) return
-        val other = current.handler.status as? HandlerStatus.OtherApp
+        val status = current.handler[route]?.status ?: return
+        if (!current.canOpenHandlerSettings || status == HandlerStatus.Loading) return
+        val other = status as? HandlerStatus.OtherApp
         requestPlatformCommand(PlatformCommand.OpenAppDetails(other?.packageName ?: appPackageName))
     }
 

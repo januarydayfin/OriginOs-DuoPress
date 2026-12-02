@@ -66,9 +66,9 @@ internal class PlatformRequestHost(
         when (val command = request.command) {
             // A successful dispatch need not pause the Activity (e.g. multi-resume).
             // Each active screen re-probes separately on its own resume.
-            PlatformCommand.ResolveHandler -> delivery.finish(
+            is PlatformCommand.ResolveHandler -> delivery.finish(
                 start(
-                    Intent(SwipeEntryActivity.ACTION_VIVO_SWIPE)
+                    Intent(command.route.action)
                         .addCategory(Intent.CATEGORY_DEFAULT)
                         .putExtra("lb_from", "2"),
                 ).asLaunchOutcome(),

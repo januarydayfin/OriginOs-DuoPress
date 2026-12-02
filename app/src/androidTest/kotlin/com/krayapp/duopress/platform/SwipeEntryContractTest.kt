@@ -100,6 +100,22 @@ class SwipeEntryContractTest {
         }
     }
 
+    @Test
+    fun baseAppIntentResolvesToSwipeEntry() {
+        val query = Intent("vivo.intent.action.NFC_BASEAPP_SWIPE_ACTIVITY")
+            .addCategory(Intent.CATEGORY_DEFAULT)
+            .setPackage(app.packageName)
+        val component = ComponentName(app.packageName, "com.krayapp.duopress.SwipeEntryActivity")
+        assertEquals(component, query.resolveActivity(packageManager))
+    }
+
+    @Test
+    fun handlerProbeReportsDuoPressForBothRegisteredRoutes() {
+        val routing = AndroidHandlerProbe(app).inspect()
+        assertTrue(routing.wallet.candidates.any { it.packageName == app.packageName })
+        assertTrue(checkNotNull(routing.baseApp).candidates.any { it.packageName == app.packageName })
+    }
+
     @Suppress("DEPRECATION")
     @Test
     fun shizukuProviderUsesTheNewApplicationIdAndKeepsItsPermissionGuard() {
