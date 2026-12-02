@@ -47,6 +47,7 @@ import com.krayapp.duopress.ShortcutAction
 import com.krayapp.duopress.platform.AppEntry
 import com.krayapp.duopress.ui.common.ActionTile
 import com.krayapp.duopress.ui.common.AppIcon
+import com.krayapp.duopress.ui.common.CircleToSearchTile
 import com.krayapp.duopress.ui.common.ShortcutActionTile
 import com.krayapp.duopress.ui.theme.AppTheme
 
@@ -57,6 +58,7 @@ import com.krayapp.duopress.ui.theme.AppTheme
  * @param onOpenApps открывает список приложений в отдельном маршруте.
  * @param onOpenShortcuts открывает выбор ярлыка в отдельном маршруте.
  * @param shizukuInstalled наличие пакета Shizuku; `null`, пока идёт проверка.
+ * @param shizukuAccess доступен ли сервис Shizuku с разрешением; `null`, пока идёт проверка.
  * @param onOpenShizukuStore открывает страницу установки и сообщает, удалось ли это.
  * @param isActive проверяет, может ли экран ещё принимать действия во время перехода.
  * @param modifier модификатор прокручиваемой области экрана.
@@ -67,6 +69,7 @@ fun ActionPickerScreen(
     onOpenApps: () -> Unit,
     onOpenShortcuts: () -> Unit,
     shizukuInstalled: Boolean?,
+    shizukuAccess: Boolean?,
     onOpenShizukuStore: () -> Boolean,
     isActive: () -> Boolean,
     modifier: Modifier = Modifier,
@@ -78,6 +81,7 @@ fun ActionPickerScreen(
         onOpenApps = onOpenApps,
         onOpenShortcuts = onOpenShortcuts,
         shizukuInstalled = shizukuInstalled,
+        shizukuAccess = shizukuAccess,
         onOpenShizukuStore = onOpenShizukuStore,
         modifier = modifier,
     )
@@ -111,6 +115,7 @@ private fun ActionPickerContent(
     onOpenApps: () -> Unit,
     onOpenShortcuts: () -> Unit,
     shizukuInstalled: Boolean?,
+    shizukuAccess: Boolean? = null,
     onOpenShizukuStore: () -> Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -147,14 +152,29 @@ private fun ActionPickerContent(
         items(presetTileRows, key = { it.first().preset.id }, contentType = { "preset_row" }) { row ->
             PickerTileRow {
                 row.forEach { tile ->
-                    ActionTile(
-                        label = tile.label,
-                        icon = tile.icon,
-                        modifier = Modifier.weight(1f),
-                        enabled = canPick,
-                        selected = tile.preset.id == state.targetId,
-                        onClick = { onIntent(ActionPickerIntent.PickPreset(tile.preset)) },
-                    )
+                    val select = { onIntent(ActionPickerIntent.PickPreset(tile.preset)) }
+                    val selected = tile.preset.id == state.targetId
+                    if (tile.preset == ActionPreset.CircleToSearch) {
+                        CircleToSearchTile(
+                            modifier = Modifier.weight(1f),
+                            enabled = canPick,
+                            installed = shizukuInstalled,
+                            shizukuAccess = shizukuAccess,
+                            selected = selected,
+                            onOpenStore = onOpenShizukuStore,
+                            onOpenShortcuts = onOpenShortcuts,
+                            onSelect = select,
+                        )
+                    } else {
+                        ActionTile(
+                            label = tile.label,
+                            icon = tile.icon,
+                            modifier = Modifier.weight(1f),
+                            enabled = canPick,
+                            selected = selected,
+                            onClick = select,
+                        )
+                    }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -287,6 +307,7 @@ private val presetTileRows = listOf(
     PresetRow(ActionPreset.Camera, R.string.name_camera, R.drawable.ic_action_camera),
     PresetRow(ActionPreset.Vpn, R.string.name_vpn, R.drawable.ic_action_vpn),
     PresetRow(ActionPreset.Menu, R.string.name_menu, R.drawable.ic_action_menu),
+    PresetRow(ActionPreset.CircleToSearch, R.string.name_circle_to_search, R.drawable.ic_action_search),
 ).chunked(2)
 
 @Preview(showBackground = true)

@@ -29,6 +29,7 @@ enum class ActionPreset(val id: String) {
     Camera(PrefsHelper.SPECIAL_CAMERA),
     Vpn(PrefsHelper.SPECIAL_VPN),
     Menu(PrefsHelper.SPECIAL_MENU),
+    CircleToSearch(PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH),
 }
 
 sealed interface ActionPickerIntent {

@@ -111,7 +111,7 @@ class SettingsCompatibilityTest {
 
     @Test
     fun missingOrBadMenuGetsSupportedDefaultsWithoutWriting() = runBlocking {
-        val expected = listOf("special:torch", "special:camera", "special:vpn")
+        val expected = listOf("special:torch", "special:camera", "special:vpn", "special:circle_to_search")
         withLegacyPreferences("menu_items_json") {
             val repository = SharedPrefsSettingsRepository(context)
             for (raw in listOf(null, " \t", """{"not":"an array"}""")) {
@@ -124,25 +124,18 @@ class SettingsCompatibilityTest {
     }
 
     @Test
-    fun legacyCircleShowsUnavailableWithoutMutatingSettings() = runBlocking {
+    fun legacyCircleKeepsItsAssignmentsAndResolvesToCircleToSearch() = runBlocking {
         val id = "special:circle_to_search"
         val rawMenu = """[ "special:torch", "$id", "shortcut:pkg:test:Test" ]"""
-        val noLaunch = context.createConfigurationContext(Configuration().apply {
+        val english = context.createConfigurationContext(Configuration().apply {
             setLocale(Locale.ENGLISH)
-        }).let { english ->
-            object : ContextWrapper(english) {
-                override fun startActivity(intent: Intent) = error("A retired action must not launch $intent")
-            }
-        }
-        withLegacyPreferences("target_package", "menu_items_json", "last_trigger_log") {
+        })
+        withLegacyPreferences("target_package", "menu_items_json") {
             assertTrue(edit().putString("target_package", id).putString("menu_items_json", rawMenu).commit())
             val snapshot = SharedPrefsSettingsRepository(context).snapshot()
             assertEquals(id, snapshot.targetId)
             assertEquals(listOf("special:torch", id, "shortcut:pkg:test:Test"), snapshot.menuItems)
-            val status = "Circle to Search — unavailable"
-            assertEquals(status, LegacyActionLabelResolver(noLaunch).resolve(id, "auto"))
-            assertEquals(status, ActionRunner.runAction(noLaunch, id, null))
-            assertTrue(PrefsHelper.getLastTriggerLog(context).orEmpty().contains("Status: $status"))
+            assertEquals("Circle to Search", LegacyActionLabelResolver(english).resolve(id, "auto"))
             assertEquals(id, getString("target_package", null))
             assertEquals(rawMenu, getString("menu_items_json", null))
         }

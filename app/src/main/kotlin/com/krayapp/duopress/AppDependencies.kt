@@ -24,6 +24,7 @@ import com.krayapp.duopress.platform.ShortcutControl
 import com.krayapp.duopress.platform.ShortcutGateway
 import com.krayapp.duopress.platform.isShizukuInstalled
 import com.krayapp.duopress.platform.isSupportedVendor
+import com.krayapp.duopress.platform.shizukuAccessChanges
 import com.krayapp.duopress.platform.shizukuInstallChecks
 import com.krayapp.duopress.settings.SettingsViewModel
 import kotlinx.coroutines.flow.Flow
@@ -46,9 +47,11 @@ internal class AppDependencies(
     private val catalog = AndroidAppCatalog(appContext)
     private val labels = LegacyActionLabelResolver(appContext)
     private val androidShortcuts by lazy { AndroidShortcutGateway(appContext) }
+    private val shortcutGateway by lazy { shortcuts ?: androidShortcuts }
     val shortcutControl = shortcutControl ?: AndroidShortcutControl { androidShortcuts }
     val shizukuInstalled: suspend () -> Boolean = shizukuInstalled ?: { isShizukuInstalled(appContext) }
     val shizukuPackageChecks: Flow<Unit> = shizukuPackageChecks ?: shizukuInstallChecks(appContext)
+    val shizukuAccess: Flow<Boolean> = shizukuAccessChanges(status = { shortcutGateway.status() })
 
     fun shouldWarnAboutVendor(): Boolean = !isSupportedDevice() &&
         !PrefsHelper.preferences(appContext).getBoolean(SKIP_VENDOR_WARNING, false)
@@ -59,7 +62,7 @@ internal class AppDependencies(
 
     val menuShortcutModels = viewModelFactory {
         initializer {
-            ShortcutPickerViewModel(repository, catalog, shortcuts ?: androidShortcuts, createSavedStateHandle(),
+            ShortcutPickerViewModel(repository, catalog, shortcutGateway, createSavedStateHandle(),
                 target = ShortcutPickTarget.MenuItem)
         }
     }
@@ -69,7 +72,7 @@ internal class AppDependencies(
         initializer { SettingsViewModel(repository, device) }
         initializer { DiagnosticsViewModel(repository, handlerProbe, appContext.packageName) }
         initializer { ActionPickerViewModel(repository, catalog, savedStateHandle = createSavedStateHandle()) }
-        initializer { ShortcutPickerViewModel(repository, catalog, shortcuts ?: androidShortcuts, createSavedStateHandle()) }
+        initializer { ShortcutPickerViewModel(repository, catalog, shortcutGateway, createSavedStateHandle()) }
         initializer { MenuEditorViewModel(repository, catalog, savedState = createSavedStateHandle()) }
     }
 

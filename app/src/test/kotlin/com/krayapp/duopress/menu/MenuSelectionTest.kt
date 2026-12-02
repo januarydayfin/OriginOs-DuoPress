@@ -39,10 +39,30 @@ class MenuSelectionTest {
         assertEquals(listOf("close", "finish"), host.events)
     }
 
+    @Test
+    fun circleToSearchClosesTheMenuBeforeDispatch() {
+        val host = FakeHost()
+        host.menu.select("special:circle_to_search")
+        host.menu.select("special:circle_to_search")
+        host.menu.onHidden()
+        assertEquals(listOf("close", "finish"), host.events)
+
+        host.menu.onWindowDetached()
+        host.menu.onWindowDetached()
+        requireNotNull(host.scheduled).invoke()
+        assertEquals(listOf("close", "finish", "schedule:550", "run:special:circle_to_search"), host.events)
+    }
+
     private class FakeHost {
         val events = mutableListOf<String>()
         var shortcutComplete: (() -> Unit)? = null
+        var scheduled: (() -> Unit)? = null
         val menu = MenuSelection(
+            nowMs = { 0L },
+            scheduleAt = { deadline, task ->
+                events += "schedule:$deadline"
+                scheduled = task
+            },
             close = { events += "close" },
             finish = { events += "finish" },
             dispatch = { id, complete ->
@@ -54,6 +74,7 @@ class MenuSelectionTest {
                     complete()
                 }
             },
+            dispatchCircleToSearch = { events += "run:special:circle_to_search" },
         )
     }
 }

@@ -48,6 +48,7 @@ import com.krayapp.duopress.ui.theme.AppTheme
  * @param onOpenShortcuts открывает выбор ярлыков.
  * @param onOpenApps открывает выбор приложений.
  * @param shizukuInstalled наличие пакета Shizuku; `null`, пока идёт проверка.
+ * @param shizukuAccess доступен ли сервис Shizuku с разрешением; `null`, пока идёт проверка.
  * @param onOpenShizukuStore открывает страницу установки и сообщает, удалось ли это.
  */
 @Composable
@@ -60,6 +61,7 @@ fun MenuEditorScreen(
     onOpenShortcuts: () -> Unit = {},
     onOpenApps: () -> Unit = {},
     shizukuInstalled: Boolean? = null,
+    shizukuAccess: Boolean? = null,
     onOpenShizukuStore: () -> Boolean = { false },
 ) {
     Box(modifier.fillMaxSize()) {
@@ -71,7 +73,8 @@ fun MenuEditorScreen(
             Icon(Icons.Default.Add, stringResource(R.string.editor_add_action))
         }
         if (showDialogs && state.picker == MenuPicker.Grid) {
-            MenuAddDialog(state, onIntent, onOpenApps, onOpenShortcuts, shizukuInstalled, onOpenShizukuStore)
+            MenuAddDialog(state, onIntent, onOpenApps, onOpenShortcuts, shizukuInstalled,
+                shizukuAccess, onOpenShizukuStore)
         }
     }
 }
@@ -168,7 +171,7 @@ internal fun menuSpecialLabel(id: String): Int? = when (id) {
     PrefsHelper.SPECIAL_TORCH -> R.string.name_torch
     PrefsHelper.SPECIAL_CAMERA -> R.string.name_camera
     PrefsHelper.SPECIAL_VPN -> R.string.name_vpn
-    PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> R.string.action_circle_unavailable
+    PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> R.string.name_circle_to_search
     PrefsHelper.SPECIAL_MENU -> R.string.name_menu
     else -> null
 }

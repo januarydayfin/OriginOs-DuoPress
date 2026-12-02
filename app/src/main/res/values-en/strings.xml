@@ -63,7 +63,14 @@
     <!-- Special action names -->
     <string name="name_torch">Flashlight</string>
     <string name="name_camera">Camera</string>
-    <string name="action_circle_unavailable">Circle to Search — unavailable</string>
+    <string name="name_circle_to_search">Circle to Search</string>
+    <string name="circle_install_message">Circle to Search requires Shizuku.</string>
+    <string name="circle_shizuku_access_message">Start Shizuku via wireless debugging or ADB, then grant DuoPress access from Shortcuts.</string>
+    <string name="circle_open_shortcuts">Open Shortcuts</string>
+    <string name="log_circle_requested">Circle to Search: assistant accepted the request</string>
+    <string name="log_circle_rejected">Circle to Search: assistant did not open a session</string>
+    <string name="log_circle_failed">Circle to Search: %1$s</string>
+    <string name="log_circle_locked">Circle to Search: unlock your device first</string>
     <string name="name_vpn">Toggle VPN</string>
     <string name="name_vpn_short">VPN: %1$s</string>
     <string name="name_menu">Action menu</string>

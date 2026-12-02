@@ -8,8 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.krayapp.duopress.PrefsHelper
 import com.krayapp.duopress.R
 import com.krayapp.duopress.ui.common.ActionTile
+import com.krayapp.duopress.ui.common.CircleToSearchTile
 import com.krayapp.duopress.ui.common.ShortcutActionTile
 
 @Composable
@@ -19,6 +21,7 @@ internal fun MenuAddDialog(
     onOpenApps: () -> Unit,
     onOpenShortcuts: () -> Unit,
     shizukuInstalled: Boolean?,
+    shizukuAccess: Boolean?,
     onOpenShizukuStore: () -> Boolean,
 ) {
     val back = { onIntent(MenuEditorIntent.BackFromPicker) }
@@ -48,8 +51,22 @@ internal fun MenuAddDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { id ->
                             val added = state.menuItems.any { sameMenuItem(it, id) }
-                            ActionTile(requireNotNull(menuSpecialLabel(id)), menuItemIcon(id), Modifier.weight(1f),
-                                state.canAdd && !added, alreadyAdded = added) { onIntent(MenuEditorIntent.PickSpecial(id)) }
+                            val select = { onIntent(MenuEditorIntent.PickSpecial(id)) }
+                            if (id == PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH) {
+                                CircleToSearchTile(
+                                    modifier = Modifier.weight(1f),
+                                    enabled = state.canAdd,
+                                    installed = shizukuInstalled,
+                                    shizukuAccess = shizukuAccess,
+                                    alreadyAdded = added,
+                                    onOpenStore = onOpenShizukuStore,
+                                    onOpenShortcuts = onOpenShortcuts,
+                                    onSelect = select,
+                                )
+                            } else {
+                                ActionTile(requireNotNull(menuSpecialLabel(id)), menuItemIcon(id), Modifier.weight(1f),
+                                    state.canAdd && !added, alreadyAdded = added, onClick = select)
+                            }
                         }
                     }
                 }

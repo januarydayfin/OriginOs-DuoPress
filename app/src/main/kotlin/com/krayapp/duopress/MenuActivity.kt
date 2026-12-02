@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -14,7 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
+import androidx.core.view.doOnAttach
+import androidx.core.view.doOnDetach
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.krayapp.duopress.data.SharedPrefsSettingsRepository
 import com.krayapp.duopress.menu.ActionSheet
 import com.krayapp.duopress.menu.MenuItemUi
@@ -24,9 +29,12 @@ import com.krayapp.duopress.menu.menuShortcutLabel
 import com.krayapp.duopress.menu.visibleMenuItems
 import com.krayapp.duopress.platform.optionalPickerValue
 import com.krayapp.duopress.platform.pickerIcon
+import com.krayapp.duopress.platform.shizukuAccessChanges
 import com.krayapp.duopress.ui.theme.AppTheme
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,7 +58,10 @@ class MenuActivity : ComponentActivity() {
         drawBehindSystemBars()
 
         val decor = window.decorView
+        val appContext = applicationContext
         selection = MenuSelection(
+            nowMs = SystemClock::uptimeMillis,
+            scheduleAt = { deadline, task -> handler.postAtTime({ task() }, deadline) },
             close = {
                 closing = true
                 // Закрываемся и без кадров анимации, например если другое действие уже увело окно.
@@ -70,7 +81,15 @@ class MenuActivity : ComponentActivity() {
                     }
                 }
             },
+            dispatchCircleToSearch = {
+                deferredMenuActions.launch {
+                    ActionRunner.runAction(appContext, PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH, null)
+                }
+            },
         )
+        decor.doOnAttach { attached ->
+            attached.doOnDetach { selection.onWindowDetached() }
+        }
         setContent {
             AppTheme {
                 ActionSheet(
@@ -82,7 +101,24 @@ class MenuActivity : ComponentActivity() {
                 )
             }
         }
-        lifecycleScope.launch { menuItems = loadMenuItems(this@MenuActivity, intent.getStringArrayListExtra(EXTRA_PREVIEW_ITEMS)) }
+        lifecycleScope.launch {
+            val items = loadMenuItems(this@MenuActivity, intent.getStringArrayListExtra(EXTRA_PREVIEW_ITEMS))
+            if (items.none { it.id == PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH }) {
+                menuItems = items
+                return@launch
+            }
+            val inactiveItems = items.map { item ->
+                if (item.id == PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH) item.copy(enabled = false) else item
+            }
+            menuItems = inactiveItems
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                try {
+                    shizukuAccessChanges().collect { available -> menuItems = if (available) items else inactiveItems }
+                } finally {
+                    menuItems = inactiveItems
+                }
+            }
+        }
     }
 
     override fun onStop() {
@@ -119,6 +155,9 @@ class MenuActivity : ComponentActivity() {
     }
 }
 
+// Поиск уходит в Shizuku после снятия окна, когда lifecycleScope меню уже завершён.
+private val deferredMenuActions = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
 private suspend fun loadMenuItems(
     context: Context,
     previewItems: List<String>?,
@@ -132,7 +171,7 @@ private suspend fun loadMenuItems(
         val label = when (id) {
             PrefsHelper.SPECIAL_TORCH -> context.getString(R.string.menu_item_torch)
             PrefsHelper.SPECIAL_CAMERA -> context.getString(R.string.menu_item_camera)
-            PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> context.getString(R.string.action_circle_unavailable)
+            PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> context.getString(R.string.name_circle_to_search)
             PrefsHelper.SPECIAL_VPN -> {
                 val client = VpnController.resolveClientPackage(context, settings.vpnClient)
                 val name = client?.let(VpnController::clientLabel) ?: context.getString(R.string.vpn_name_generic)
