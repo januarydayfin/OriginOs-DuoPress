@@ -73,7 +73,7 @@ internal fun CircleToSearchTile(
     label = R.string.name_circle_to_search,
     icon = R.drawable.ic_action_search,
     modifier = modifier,
-    enabled = enabled && !alreadyAdded,
+    enabled = enabled,
     available = if (installed == true) shizukuAccess else installed,
     selected = selected,
     alreadyAdded = alreadyAdded,
@@ -117,6 +117,8 @@ private fun ShizukuActionTile(
 ) {
     var showExplanation by rememberSaveable { mutableStateOf(false) }
     val unavailable = available == false
+    // Уже добавленное действие можно нажать только ради пояснения о недоступности.
+    val canTap = enabled && available != null && (unavailable || !alreadyAdded)
     val tileModifier = if (unavailable) {
         val requirement = stringResource(R.string.shortcut_install_required)
         val explain = stringResource(R.string.shortcut_install_explain)
@@ -133,7 +135,7 @@ private fun ShizukuActionTile(
         label = label,
         icon = icon,
         modifier = tileModifier,
-        enabled = enabled && available != null,
+        enabled = canTap,
         opensPicker = opensPicker && available == true,
         selected = selected,
         alreadyAdded = alreadyAdded,

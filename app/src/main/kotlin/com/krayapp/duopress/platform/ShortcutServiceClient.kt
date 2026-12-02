@@ -46,6 +46,11 @@ internal class ShortcutServiceClient(
     suspend fun getShortcutIcon(shortcut: ShortcutInfo, densityDpi: Int, sizePx: Int): Bitmap? =
         withService { it.getShortcutIcon(shortcut, densityDpi, sizePx) }
 
+    /**
+     * Передаёт запрос поиска через UserService после проверки доступа Shizuku.
+     *
+     * @return принял ли системный сервис запрос; появление оверлея этим не подтверждается.
+     */
     suspend fun requestCircleToSearch(): Boolean = withService { it.requestCircleToSearch() }
 
     /**

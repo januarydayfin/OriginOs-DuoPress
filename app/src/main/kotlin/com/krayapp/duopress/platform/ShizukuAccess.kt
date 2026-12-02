@@ -12,7 +12,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
-/** Перепроверяет доступ при подписке, изменении Binder и ответе на запрос разрешения. */
+/**
+ * Перепроверяет доступ при подписке, изменении Binder и ответе на запрос разрешения.
+ *
+ * @param status синхронная проверка готовности сервиса и разрешения DuoPress.
+ * @param dispatcher диспетчер для вызова [status] вне потока интерфейса.
+ * @return поток доступности без повторов; обработчики снимаются при прекращении сбора.
+ */
 internal fun shizukuAccessChanges(
     status: () -> ShizukuShortcuts.Status = ShizukuShortcuts::checkStatus,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,

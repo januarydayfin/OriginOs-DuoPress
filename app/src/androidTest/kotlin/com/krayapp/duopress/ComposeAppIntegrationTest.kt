@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
@@ -650,14 +651,18 @@ class ComposeAppIntegrationTest {
         awaitText(R.string.name_shortcuts)
         awaitShortcutInstallHint()
         val shortcutTile = text(R.string.name_shortcuts)
-        val shortcutPixels = compose.onNode(shortcutTile).captureToImage().toPixelMap()
+        val shortcutPixels = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            compose.onNode(shortcutTile).captureToImage().toPixelMap()
+        } else null
         val circle = text(R.string.name_circle_to_search)
         compose.onNode(hasScrollAction()).performScrollToNode(circle)
-        val circlePixels = compose.onNode(circle).captureToImage().toPixelMap()
-        assertEquals(
-            shortcutPixels[shortcutPixels.width * 9 / 10, shortcutPixels.height / 2],
-            circlePixels[circlePixels.width * 9 / 10, circlePixels.height / 2],
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && shortcutPixels != null) {
+            val circlePixels = compose.onNode(circle).captureToImage().toPixelMap()
+            assertEquals(
+                shortcutPixels[shortcutPixels.width * 9 / 10, shortcutPixels.height / 2],
+                circlePixels[circlePixels.width * 9 / 10, circlePixels.height / 2],
+            )
+        }
         compose.onNode(circle).performClick()
         awaitText(R.string.shortcut_install_title)
         compose.onNode(text(R.string.shortcut_install_market)).assertIsDisplayed()
@@ -754,6 +759,40 @@ class ComposeAppIntegrationTest {
             compose.waitUntil(5_000) {
                 prefs.getString("menu_items_json", null) == """["special:circle_to_search"]"""
             }
+        } finally {
+            assertTrue(prefs.edit().putString("menu_items_json", initialMenu).commit())
+        }
+    }
+
+    @Test
+    fun circleToSearchAlreadyInDefaultMenuStillExplainsMissingShizuku() {
+        val initialMenu = prefs.getString("menu_items_json", null)
+        try {
+            assertTrue(prefs.edit().remove("menu_items_json").commit())
+            val installed = AtomicBoolean(false)
+            val gateway = object : ShortcutGateway {
+                override fun status() = ShizukuShortcuts.Status.OK
+                override suspend fun shortcuts(packageName: String) = emptyList<ShortcutEntry>()
+            }
+            MainActivity.dependenciesOverride = {
+                AppDependencies(it, shortcuts = gateway, isSupportedDevice = { true }, shizukuInstalled = installed::get)
+            }
+            launch()
+            openMenuEditor()
+            compose.onNode(hasContentDescription(context.getString(R.string.editor_add_action))).performClick()
+            val addedCircle = text(R.string.name_circle_to_search) and text(R.string.menu_item_added)
+            compose.onNode(addedCircle).performClick()
+            awaitText(R.string.shortcut_install_title)
+            compose.onNode(text(R.string.btn_close)).performClick()
+
+            scenario.moveToState(Lifecycle.State.STARTED)
+            installed.set(true)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(addedCircle and shortcutInstallHint().not()).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNode(addedCircle).assertIsNotEnabled()
+            assertTrue(!prefs.contains("menu_items_json"))
         } finally {
             assertTrue(prefs.edit().putString("menu_items_json", initialMenu).commit())
         }

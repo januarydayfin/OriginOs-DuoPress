@@ -17,7 +17,7 @@ DuoPress переназначает жест, которым **vivo** и **iQOO*
 ## Возможности
 
 - **Открыть приложение или ярлык.** Найдите установленное приложение по названию или пакету либо введите имя пакета вручную. Для ярлыков поддерживаются статические, динамические и закреплённые shortcuts.
-- **Запустить быстрое действие.** Переключите фонарик, откройте камеру или переключите подключение **Happ** либо **incy** в фоне.
+- **Запустить быстрое действие.** Переключите фонарик, откройте камеру, запустите **Circle to Search** или переключите подключение **Happ** либо **incy** в фоне.
 - **Выбрать отдельное действие для экрана блокировки.** Назначьте фонарик или камеру. Если отдельное действие выключено, DuoPress попробует выполнить основное.
 - **Собрать своё меню.** Добавьте до 16 действий, приложений и ярлыков. Меняйте порядок перетаскиванием за ручку с тактильным откликом и смотрите результат в предпросмотре.
 - **Настроить отклик и проверить запуск.** В **«Настройках»** доступны вибрация и выбор VPN-клиента. **«Диагностика»** показывает обработчик жеста и журнал последнего запуска; тест в приложении не проверяет физическую кнопку.
@@ -27,7 +27,8 @@ DuoPress переназначает жест, которым **vivo** и **iQOO*
 ## Совместимость
 
 - **Android 7.1+ (API 25)** — минимальная версия для установки. Сам жест работает на сборках OriginOS, которые отправляют системный вызов Vivo Wallet или NFC Base App и позволяют выбрать сторонний обработчик. Доступность каждого маршрута зависит от прошивки.
-- **Ярлыки приложений** требуют **Android 11+** и [Shizuku](https://shizuku.rikka.app/) **с API 13+**, запущенного через ADB или беспроводную отладку от имени `shell`. Нужно выдать DuoPress разрешение в Shizuku. Запуск Shizuku от root и Sui не поддерживаются. Остальные действия от Shizuku не зависят.
+- **Ярлыки приложений и Circle to Search** требуют **Android 11+** и [Shizuku](https://shizuku.rikka.app/) **с API 13+**, запущенного через ADB или беспроводную отладку от имени `shell`. Выдайте DuoPress разрешение через раздел **«Ярлыки»**. Запуск Shizuku от root и Sui не поддерживаются.
+- **Circle to Search** работает на разблокированном устройстве с совместимой прошивкой и Google в качестве ассистента по умолчанию.
 - На **Android 11** система может отклонить запуск ярлыка, если приложение-владелец не открыто. Журнал подтверждает отправку запроса, а не появление окна.
 - DuoPress **не меняет приложение бесконтактной оплаты по умолчанию**. Запуск Mir Pay по кнопке и выбор платёжного приложения в Android — разные настройки.
 
@@ -68,7 +69,7 @@ Release использует R8 для обфускации кода и сжат
 
 ## English
 
-DuoPress remaps the power-button double press on supported vivo and iQOO phones running OriginOS. Open an app or shortcut, toggle the flashlight or Happ/incy VPN, launch the camera, or show a customizable action menu. You can assign a separate flashlight or camera action to the lock screen. The app supports Android 7.1+; only app shortcuts require Android 11+ and Shizuku API 13+ running as `shell`. The in-app test does not exercise the physical button.
+DuoPress remaps the power-button double press on supported vivo and iQOO phones running OriginOS. Open an app or shortcut, toggle the flashlight or Happ/incy VPN, launch the camera or Circle to Search, or show a customizable action menu. You can assign a separate flashlight or camera action to the lock screen. The app supports Android 7.1+; app shortcuts and Circle to Search require Android 11+ and Shizuku API 13+ running as `shell`. Grant DuoPress permission from Shortcuts. Circle to Search requires an unlocked device with compatible firmware and Google set as the default assistant. The in-app test does not exercise the physical button.
 
 On Android 11, the system may block a shortcut launch when its app is not open. The log confirms the request, not that the window appeared.
 
