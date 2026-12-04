@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
@@ -23,6 +24,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -84,6 +87,28 @@ fun ActionsScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+        val assistantEnabled = state.assistantHistoryEnabled
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.actions_assistant_history_switch)) },
+            supportingContent = { Text(stringResource(R.string.actions_assistant_history_hint)) },
+            trailingContent = {
+                Switch(checked = assistantEnabled == true, onCheckedChange = null)
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                value = assistantEnabled == true,
+                enabled = assistantEnabled != null && !state.assistantToggleBusy,
+                role = Role.Switch,
+                onValueChange = { onIntent(ActionsIntent.ToggleAssistantHistory) },
+            ),
+        )
+        if (state.assistantHistoryToggleFailed) {
+            Text(
+                text = stringResource(R.string.actions_assistant_history_failed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         if (state.platformLaunchFailed) {
             Text(
                 text = stringResource(R.string.actions_platform_launch_failed),

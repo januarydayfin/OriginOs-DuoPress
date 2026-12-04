@@ -1,6 +1,7 @@
 package com.krayapp.duopress.actions
 
 import androidx.lifecycle.viewModelScope
+import com.krayapp.duopress.platform.AssistantHistoryControl
 import com.krayapp.duopress.data.SettingsChange
 import com.krayapp.duopress.data.SettingsRepository
 import com.krayapp.duopress.data.SettingsSnapshot
@@ -36,6 +37,7 @@ import org.junit.Test
 class ActionsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeSettings()
+    private val assistant = FakeAssistantHistoryControl()
     private val models = mutableListOf<ActionsViewModel>()
     private val resolveWallet = ActionsIntent.ResolveHandler(SwipeRoute.Wallet)
 
@@ -59,6 +61,45 @@ class ActionsViewModelTest {
         assertEquals(HandlerStatus.Unavailable, model.state.value.handler.wallet.status)
         model.onIntent(resolveWallet)
         assertNull(model.state.value.platformRequest)
+    }
+
+    @Test
+    fun toggleReadsActualComponentState() = runTest {
+        val model = model(HandlerStatus.ThisApp)
+        runCurrent()
+        assertEquals(false, model.state.value.assistantHistoryEnabled)
+
+        model.onIntent(ActionsIntent.ToggleAssistantHistory)
+        runCurrent()
+        assertTrue(assistant.enabled)
+        assertEquals(true, model.state.value.assistantHistoryEnabled)
+        assertFalse(model.state.value.assistantHistoryToggleFailed)
+
+        model.onIntent(ActionsIntent.ToggleAssistantHistory)
+        runCurrent()
+        assertFalse(assistant.enabled)
+        assertEquals(false, model.state.value.assistantHistoryEnabled)
+    }
+
+    @Test
+    fun resumeRefreshesExternallyChangedState() = runTest {
+        val model = model(HandlerStatus.ThisApp)
+        runCurrent()
+        assistant.enabled = true
+        model.onIntent(ActionsIntent.RefreshHandler)
+        runCurrent()
+        assertEquals(true, model.state.value.assistantHistoryEnabled)
+    }
+
+    @Test
+    fun toggleFailurePreservesDisplayedActualState() = runTest {
+        val model = model(HandlerStatus.ThisApp)
+        runCurrent()
+        assistant.failToggle = true
+        model.onIntent(ActionsIntent.ToggleAssistantHistory)
+        runCurrent()
+        assertEquals(false, model.state.value.assistantHistoryEnabled)
+        assertTrue(model.state.value.assistantHistoryToggleFailed)
     }
 
     @Test
@@ -325,7 +366,21 @@ class ActionsViewModelTest {
         probe,
         ActionLabelResolver { id, _ -> if (id == "ru.nspk.mirpay") "Mir Pay label" else id },
         StandardTestDispatcher(testScheduler),
+        assistant,
     ).also(models::add)
+
+    private class FakeAssistantHistoryControl : AssistantHistoryControl {
+        var enabled = false
+        var failToggle = false
+
+        override fun isEnabled() = enabled
+
+        override fun setEnabled(enabled: Boolean): Boolean {
+            if (failToggle) throw SecurityException("blocked")
+            this.enabled = enabled
+            return this.enabled
+        }
+    }
 
     private class FakeSettings : SettingsRepository {
         override fun editMenu(edit: com.krayapp.duopress.menu.MenuEdit) = error("Unexpected menu edit: $edit")

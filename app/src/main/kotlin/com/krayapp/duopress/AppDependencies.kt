@@ -15,6 +15,7 @@ import com.krayapp.duopress.picker.ActionPickerViewModel
 import com.krayapp.duopress.picker.ShortcutPickerViewModel
 import com.krayapp.duopress.picker.ShortcutPickTarget
 import com.krayapp.duopress.platform.AndroidAppCatalog
+import com.krayapp.duopress.platform.AndroidAssistantHistoryControl
 import com.krayapp.duopress.platform.AndroidDeviceStatusProbe
 import com.krayapp.duopress.platform.AndroidHandlerProbe
 import com.krayapp.duopress.platform.AndroidShortcutControl
@@ -68,7 +69,7 @@ internal class AppDependencies(
     }
 
     val routeModels = viewModelFactory {
-        initializer { ActionsViewModel(repository, handlerProbe, labels) }
+        initializer { ActionsViewModel(repository, handlerProbe, labels, assistantHistoryControl = AndroidAssistantHistoryControl(appContext)) }
         initializer { SettingsViewModel(repository, device) }
         initializer { DiagnosticsViewModel(repository, handlerProbe, appContext.packageName) }
         initializer { ActionPickerViewModel(repository, catalog, savedStateHandle = createSavedStateHandle()) }

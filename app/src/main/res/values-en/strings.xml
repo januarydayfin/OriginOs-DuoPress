@@ -34,6 +34,9 @@
     <string name="actions_configure_handler">Set up button</string>
     <string name="actions_open_handler_details">Open handler settings</string>
     <string name="actions_platform_launch_failed">Could not open the system screen</string>
+    <string name="actions_assistant_history_switch">Shade assistant button → notification history</string>
+    <string name="actions_assistant_history_hint">Experimental. Enabling only offers DuoPress as a handler; test by tapping the button in the shade.</string>
+    <string name="actions_assistant_history_failed">Could not change the assistant button handler</string>
     <plurals name="actions_menu_count">
         <item quantity="one">%1$d action</item>
         <item quantity="other">%1$d actions</item>

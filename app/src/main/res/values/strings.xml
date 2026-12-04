@@ -36,6 +36,9 @@
     <string name="actions_configure_handler">Настроить кнопку</string>
     <string name="actions_open_handler_details">Открыть настройки обработчика</string>
     <string name="actions_platform_launch_failed">Не удалось открыть системный экран</string>
+    <string name="actions_assistant_history_switch">Кнопка ассистента в шторке → история уведомлений</string>
+    <string name="actions_assistant_history_hint">Экспериментально. Включение только предлагает DuoPress как обработчик; проверьте реальным нажатием кнопки в шторке.</string>
+    <string name="actions_assistant_history_failed">Не удалось изменить обработчик кнопки ассистента</string>
     <plurals name="actions_menu_count">
         <item quantity="one">%1$d действие</item>
         <item quantity="few">%1$d действия</item>
