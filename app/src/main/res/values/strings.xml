@@ -22,6 +22,8 @@
     <string name="app_label_with_package">%1$s (%2$s)</string>
     <string name="diagnostics_log_loading">Загрузка журнала…</string>
     <string name="diagnostics_platform_failed">Не удалось запустить действие или открыть системный экран</string>
+    <string name="log_history_opened">Запрос на открытие истории уведомлений отправлен</string>
+    <string name="log_history_failed">Не удалось открыть историю уведомлений</string>
 
     <!-- Экран «Действия» -->
     <string name="actions_double_press">Двойное нажатие</string>

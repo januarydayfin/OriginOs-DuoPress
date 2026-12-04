@@ -20,6 +20,8 @@
     <string name="app_label_with_package">%1$s (%2$s)</string>
     <string name="diagnostics_log_loading">Loading the log…</string>
     <string name="diagnostics_platform_failed">Could not launch the action or open the system screen</string>
+    <string name="log_history_opened">Notification history launch requested</string>
+    <string name="log_history_failed">Could not open notification history</string>
 
     <!-- Actions screen -->
     <string name="actions_double_press">Double press</string>
