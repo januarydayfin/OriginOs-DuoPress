@@ -15,6 +15,7 @@ import com.krayapp.duopress.platform.SwipeRoute
 import com.krayapp.duopress.platform.classifyHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -32,6 +33,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActionsViewModelTest {
@@ -100,6 +105,68 @@ class ActionsViewModelTest {
         runCurrent()
         assertEquals(false, model.state.value.assistantHistoryEnabled)
         assertTrue(model.state.value.assistantHistoryToggleFailed)
+    }
+
+    @Test
+    fun unchangedComponentAfterToggleReportsFailure() = runTest {
+        val model = model(HandlerStatus.ThisApp)
+        runCurrent()
+        assistant.ignoreToggle = true
+        model.onIntent(ActionsIntent.ToggleAssistantHistory)
+        runCurrent()
+        assertEquals(false, model.state.value.assistantHistoryEnabled)
+        assertTrue(model.state.value.assistantHistoryToggleFailed)
+    }
+
+    @Test
+    fun staleRefreshCannotOverwriteCompletedToggle() {
+        val executor = Executors.newFixedThreadPool(2)
+        val ioDispatcher = executor.asCoroutineDispatcher()
+        val readStarted = CountDownLatch(1)
+        val releaseRead = CountDownLatch(1)
+        val blockNextRead = AtomicBoolean(false)
+        try {
+            val model = ActionsViewModel(
+                repository,
+                HandlerProbe { HandlerRouting(HandlerSnapshot(HandlerStatus.ThisApp, emptyList())) },
+                dispatcher = ioDispatcher,
+                assistantHistoryControl = assistant,
+            ).also(models::add)
+            awaitState("initial component read") { model.state.value.assistantHistoryEnabled == false }
+            assistant.readOverride = {
+                val oldValue = assistant.enabled
+                if (blockNextRead.getAndSet(false)) {
+                    readStarted.countDown()
+                    check(releaseRead.await(5, TimeUnit.SECONDS))
+                }
+                oldValue
+            }
+            blockNextRead.set(true)
+            model.onIntent(ActionsIntent.RefreshHandler)
+            awaitState("stale read entered") { readStarted.count == 0L }
+
+            model.onIntent(ActionsIntent.ToggleAssistantHistory)
+            awaitState("toggle applied") {
+                model.state.value.assistantHistoryEnabled == true && !model.state.value.assistantToggleBusy
+            }
+            releaseRead.countDown()
+            awaitState("stale refresh completed") { !model.state.value.handlerRefreshing }
+            assertTrue(assistant.enabled)
+            assertEquals(true, model.state.value.assistantHistoryEnabled)
+        } finally {
+            releaseRead.countDown()
+            ioDispatcher.close()
+        }
+    }
+
+    private fun awaitState(reason: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            dispatcher.scheduler.runCurrent()
+            if (condition()) return
+            Thread.sleep(1)
+        }
+        error("Timed out waiting for $reason")
     }
 
     @Test
@@ -370,14 +437,16 @@ class ActionsViewModelTest {
     ).also(models::add)
 
     private class FakeAssistantHistoryControl : AssistantHistoryControl {
-        var enabled = false
+        @Volatile var enabled = false
         var failToggle = false
+        var ignoreToggle = false
+        @Volatile var readOverride: (() -> Boolean)? = null
 
-        override fun isEnabled() = enabled
+        override fun isEnabled(): Boolean = readOverride?.invoke() ?: enabled
 
         override fun setEnabled(enabled: Boolean): Boolean {
             if (failToggle) throw SecurityException("blocked")
-            this.enabled = enabled
+            if (!ignoreToggle) this.enabled = enabled
             return this.enabled
         }
     }

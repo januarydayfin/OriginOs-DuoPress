@@ -77,6 +77,7 @@ class ActionsViewModel(
     val state = mutableState.asStateFlow()
     private val settingsWrites = Mutex()
     private var handlerRefresh: Job? = null
+    private var assistantHistoryGeneration = 0L
 
     init {
         viewModelScope.launch(dispatcher) {
@@ -150,6 +151,7 @@ class ActionsViewModel(
 
     private fun startHandlerProbe() {
         handlerRefresh?.cancel()
+        val assistantGeneration = assistantHistoryGeneration
         handlerRefresh = viewModelScope.launch {
             val handler = withContext(dispatcher) { handlerProbe.inspect() }
             val enabled = try {
@@ -160,12 +162,16 @@ class ActionsViewModel(
                 null
             }
             mutableState.update {
-                it.copy(
-                    handler = handler,
-                    handlerRefreshing = false,
-                    assistantHistoryEnabled = enabled,
-                    assistantHistoryToggleFailed = enabled == null,
-                )
+                if (assistantGeneration != assistantHistoryGeneration || it.assistantToggleBusy) {
+                    it.copy(handler = handler, handlerRefreshing = false)
+                } else {
+                    it.copy(
+                        handler = handler,
+                        handlerRefreshing = false,
+                        assistantHistoryEnabled = enabled,
+                        assistantHistoryToggleFailed = enabled == null,
+                    )
+                }
             }
         }
     }
@@ -173,11 +179,14 @@ class ActionsViewModel(
     private fun toggleAssistantHistory() {
         val current = state.value
         if (current.assistantHistoryEnabled == null || current.assistantToggleBusy) return
+        assistantHistoryGeneration++
         mutableState.update { it.copy(assistantToggleBusy = true, assistantHistoryToggleFailed = false) }
         viewModelScope.launch {
             val (enabled, failed) = withContext(dispatcher) {
                 try {
-                    assistantHistoryControl.setEnabled(!assistantHistoryControl.isEnabled()) to false
+                    val requested = !assistantHistoryControl.isEnabled()
+                    val actual = assistantHistoryControl.setEnabled(requested)
+                    actual to (actual != requested)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -191,6 +200,7 @@ class ActionsViewModel(
                     actual to true
                 }
             }
+            assistantHistoryGeneration++
             mutableState.update {
                 it.copy(
                     assistantHistoryEnabled = enabled,
