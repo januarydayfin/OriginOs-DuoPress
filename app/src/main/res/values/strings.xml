@@ -22,6 +22,8 @@
     <string name="app_label_with_package">%1$s (%2$s)</string>
     <string name="diagnostics_log_loading">Загрузка журнала…</string>
     <string name="diagnostics_platform_failed">Не удалось запустить действие или открыть системный экран</string>
+    <string name="log_history_opened">Запрос на открытие истории уведомлений отправлен</string>
+    <string name="log_history_failed">Не удалось открыть историю уведомлений</string>
 
     <!-- Экран «Действия» -->
     <string name="actions_double_press">Двойное нажатие</string>
@@ -34,6 +36,9 @@
     <string name="actions_configure_handler">Настроить кнопку</string>
     <string name="actions_open_handler_details">Открыть настройки обработчика</string>
     <string name="actions_platform_launch_failed">Не удалось открыть системный экран</string>
+    <string name="actions_assistant_history_switch">Кнопка ассистента в шторке → история уведомлений</string>
+    <string name="actions_assistant_history_hint">Включите, затем нажмите кнопку ассистента в шторке. Если система предложит выбор, выберите DuoPress.</string>
+    <string name="actions_assistant_history_failed">Не удалось изменить обработчик кнопки ассистента</string>
     <plurals name="actions_menu_count">
         <item quantity="one">%1$d действие</item>
         <item quantity="few">%1$d действия</item>

@@ -21,6 +21,7 @@ DuoPress переназначает жест, которым **vivo** и **iQOO*
 - **Выбрать отдельное действие для экрана блокировки.** Назначьте фонарик или камеру. Если отдельное действие выключено, DuoPress попробует выполнить основное.
 - **Собрать своё меню.** Добавьте до 16 действий, приложений и ярлыков. Меняйте порядок перетаскиванием за ручку с тактильным откликом и смотрите результат в предпросмотре.
 - **Настроить отклик и проверить запуск.** В **«Настройках»** доступны вибрация и выбор VPN-клиента. **«Диагностика»** показывает обработчик жеста и журнал последнего запуска; тест в приложении не проверяет физическую кнопку.
+- **Открывать историю уведомлений кнопкой ассистента в шторке.** Отдельный свич на экране **«Действия»** включает обработчик кнопки, не меняя двойное нажатие питания.
 
 Интерфейс на Material 3 следует светлой или тёмной теме системы, поддерживает динамические цвета на Android 12+ и доступен на русском и английском.
 
@@ -31,6 +32,7 @@ DuoPress переназначает жест, которым **vivo** и **iQOO*
 - **Circle to Search** работает на разблокированном устройстве с совместимой прошивкой и Google в качестве ассистента по умолчанию.
 - На **Android 11** система может отклонить запуск ярлыка, если приложение-владелец не открыто. Журнал подтверждает отправку запроса, а не появление окна.
 - DuoPress **не меняет приложение бесконтактной оплаты по умолчанию**. Запуск Mir Pay по кнопке и выбор платёжного приложения в Android — разные настройки.
+- **Кнопка ассистента в шторке** проверена на vivo V2515: после включения свича и выбора DuoPress открывается системная история уведомлений. На других прошивках возможность выбора обработчика и наличие истории зависят от устройства; DuoPress не назначает себя приложением по умолчанию.
 
 ## Быстрая настройка
 
@@ -38,6 +40,8 @@ DuoPress переназначает жест, которым **vivo** и **iQOO*
 2. В **DuoPress → Действия → Двойное нажатие** выберите, что запускать. В соседних карточках можно настроить экран блокировки и состав меню.
 3. Дважды нажмите кнопку питания. Если OriginOS покажет выбор приложений, выберите **DuoPress → Всегда**. Если открывается другой обработчик, сначала сбросьте его назначение по умолчанию в системных настройках. Кнопка **«Настроить кнопку»**, если доступна, отправляет интент для указанного рядом маршрута.
 4. Проверьте жест на телефоне. **«Диагностика»** показывает, как Android разрешает оба интента. По этому статусу нельзя определить, какой из них отправит прошивка. Очистите журнал перед проверкой и дважды нажмите кнопку питания. Если DuoPress получил интент, в журнале появится новая запись с его именем.
+
+Для кнопки ассистента в шторке откройте **DuoPress → Действия**, включите свич **«Кнопка ассистента в шторке → история уведомлений»** и нажмите кнопку в шторке. Если Android покажет выбор приложения, выберите **DuoPress**. Свич изначально выключен; его выключение убирает DuoPress из списка обработчиков этой кнопки.
 
 > APK из релиза **Double Power Key 2.2.0** относится к прежнему приложению. DuoPress (`com.krayapp.duopress`) устанавливается отдельно; настройки и разрешение Shizuku не переносятся.
 
@@ -69,7 +73,7 @@ Release использует R8 для обфускации кода и сжат
 
 ## English
 
-DuoPress remaps the power-button double press on supported vivo and iQOO phones running OriginOS. Open an app or shortcut, toggle the flashlight or Happ/incy VPN, launch the camera or Circle to Search, or show a customizable action menu. You can assign a separate flashlight or camera action to the lock screen. The app supports Android 7.1+; app shortcuts and Circle to Search require Android 11+ and Shizuku API 13+ running as `shell`. Grant DuoPress permission from Shortcuts. Circle to Search requires an unlocked device with compatible firmware and Google set as the default assistant. The in-app test does not exercise the physical button.
+DuoPress remaps the power-button double press on supported vivo and iQOO phones running OriginOS. Open an app or shortcut, toggle the flashlight or Happ/incy VPN, launch the camera or Circle to Search, or show a customizable action menu. A separate, off-by-default switch on the Actions screen can open system notification history from the assistant button in the shade: tap the button and choose DuoPress if Android offers a choice. This path was verified on vivo V2515; availability depends on the device. It does not change the power-button gesture or assign a default handler automatically. You can assign a separate flashlight or camera action to the lock screen. The app supports Android 7.1+; app shortcuts and Circle to Search require Android 11+ and Shizuku API 13+ running as `shell`. Grant DuoPress permission from Shortcuts. Circle to Search requires an unlocked device with compatible firmware and Google set as the default assistant. The in-app test does not exercise the physical button.
 
 On Android 11, the system may block a shortcut launch when its app is not open. The log confirms the request, not that the window appeared.
 

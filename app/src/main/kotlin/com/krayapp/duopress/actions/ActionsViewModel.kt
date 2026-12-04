@@ -6,6 +6,7 @@ import com.krayapp.duopress.PrefsHelper
 import com.krayapp.duopress.data.SettingsChange
 import com.krayapp.duopress.data.SettingsRepository
 import com.krayapp.duopress.data.SettingsSnapshot
+import com.krayapp.duopress.platform.AssistantHistoryControl
 import com.krayapp.duopress.platform.HandlerProbe
 import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerStatus
@@ -13,6 +14,7 @@ import com.krayapp.duopress.platform.PlatformCommand
 import com.krayapp.duopress.platform.PlatformRequest
 import com.krayapp.duopress.platform.SwipeRoute
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +39,9 @@ data class ActionsState(
     val handler: HandlerRouting = HandlerRouting(),
     val platformRequest: PlatformRequest? = null,
     val platformLaunchFailed: Boolean = false,
+    val assistantHistoryEnabled: Boolean? = null,
+    val assistantHistoryToggleFailed: Boolean = false,
+    internal val assistantToggleBusy: Boolean = false,
     internal val inFlightRequestId: Long? = null,
     internal val handlerRefreshing: Boolean = false,
 ) {
@@ -45,6 +50,7 @@ data class ActionsState(
 
 sealed interface ActionsIntent {
     data object RefreshHandler : ActionsIntent
+    data object ToggleAssistantHistory : ActionsIntent
     /** Открывает системный выбор для маршрута, рядом с которым пользователь нажал кнопку. */
     data class ResolveHandler(val route: SwipeRoute) : ActionsIntent
     data class OpenHandlerDetails(val packageName: String) : ActionsIntent
@@ -65,11 +71,13 @@ class ActionsViewModel(
     private val handlerProbe: HandlerProbe,
     private val labelResolver: ActionLabelResolver = ActionLabelResolver { id, _ -> id },
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val assistantHistoryControl: AssistantHistoryControl,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ActionsState())
     val state = mutableState.asStateFlow()
     private val settingsWrites = Mutex()
     private var handlerRefresh: Job? = null
+    private var assistantHistoryGeneration = 0L
 
     init {
         viewModelScope.launch(dispatcher) {
@@ -88,6 +96,7 @@ class ActionsViewModel(
     fun onIntent(intent: ActionsIntent) {
         when (intent) {
             ActionsIntent.RefreshHandler -> refreshHandler()
+            ActionsIntent.ToggleAssistantHistory -> toggleAssistantHistory()
             is ActionsIntent.ResolveHandler -> requestPlatformCommand(PlatformCommand.ResolveHandler(intent.route))
             is ActionsIntent.OpenHandlerDetails ->
                 requestPlatformCommand(PlatformCommand.OpenAppDetails(intent.packageName))
@@ -142,9 +151,63 @@ class ActionsViewModel(
 
     private fun startHandlerProbe() {
         handlerRefresh?.cancel()
+        val assistantGeneration = assistantHistoryGeneration
         handlerRefresh = viewModelScope.launch {
             val handler = withContext(dispatcher) { handlerProbe.inspect() }
-            mutableState.update { it.copy(handler = handler, handlerRefreshing = false) }
+            val enabled = try {
+                withContext(dispatcher) { assistantHistoryControl.isEnabled() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            mutableState.update {
+                if (assistantGeneration != assistantHistoryGeneration || it.assistantToggleBusy) {
+                    it.copy(handler = handler, handlerRefreshing = false)
+                } else {
+                    it.copy(
+                        handler = handler,
+                        handlerRefreshing = false,
+                        assistantHistoryEnabled = enabled,
+                        assistantHistoryToggleFailed = enabled == null,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun toggleAssistantHistory() {
+        val current = state.value
+        if (current.assistantHistoryEnabled == null || current.assistantToggleBusy) return
+        assistantHistoryGeneration++
+        mutableState.update { it.copy(assistantToggleBusy = true, assistantHistoryToggleFailed = false) }
+        viewModelScope.launch {
+            val (enabled, failed) = withContext(dispatcher) {
+                try {
+                    val requested = !assistantHistoryControl.isEnabled()
+                    val actual = assistantHistoryControl.setEnabled(requested)
+                    actual to (actual != requested)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    val actual = try {
+                        assistantHistoryControl.isEnabled()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    actual to true
+                }
+            }
+            assistantHistoryGeneration++
+            mutableState.update {
+                it.copy(
+                    assistantHistoryEnabled = enabled,
+                    assistantHistoryToggleFailed = failed,
+                    assistantToggleBusy = false,
+                )
+            }
         }
     }
 

@@ -128,6 +128,26 @@ class ActionsScreenTest {
         compose.onNodeWithText(resources.getString(R.string.actions_platform_launch_failed)).assertIsDisplayed()
     }
 
+    @Test
+    fun assistantHistorySwitchStartsOffAndEmitsToggle() {
+        val state = mutableStateOf(fixture().copy(assistantHistoryEnabled = false))
+        val intents = mutableListOf<ActionsIntent>()
+        compose.setContent {
+            AppTheme { ActionsScreen(state.value, onIntent = { intents.add(it) }, onOpen = {}) }
+        }
+
+        val resources = compose.activity.resources
+        val toggle = compose.onNodeWithText(resources.getString(R.string.actions_assistant_history_switch))
+        toggle.assertIsOff().assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(R.string.actions_assistant_history_hint)).assertIsDisplayed()
+        toggle.performClick()
+        assertEquals(listOf(ActionsIntent.ToggleAssistantHistory), intents)
+        compose.runOnIdle { state.value = state.value.copy(assistantHistoryEnabled = true) }
+        toggle.assertIsOn()
+    }
+
     private fun fixture() = ActionsState(
         settings = SettingsSnapshot(
             targetId = "org.example.wallet",

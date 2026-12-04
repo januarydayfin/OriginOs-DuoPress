@@ -20,6 +20,8 @@
     <string name="app_label_with_package">%1$s (%2$s)</string>
     <string name="diagnostics_log_loading">Loading the log…</string>
     <string name="diagnostics_platform_failed">Could not launch the action or open the system screen</string>
+    <string name="log_history_opened">Notification history launch requested</string>
+    <string name="log_history_failed">Could not open notification history</string>
 
     <!-- Actions screen -->
     <string name="actions_double_press">Double press</string>
@@ -32,6 +34,9 @@
     <string name="actions_configure_handler">Set up button</string>
     <string name="actions_open_handler_details">Open handler settings</string>
     <string name="actions_platform_launch_failed">Could not open the system screen</string>
+    <string name="actions_assistant_history_switch">Shade assistant button → notification history</string>
+    <string name="actions_assistant_history_hint">Turn this on, then tap the assistant button in the shade. If Android asks, choose DuoPress.</string>
+    <string name="actions_assistant_history_failed">Could not change the assistant button handler</string>
     <plurals name="actions_menu_count">
         <item quantity="one">%1$d action</item>
         <item quantity="other">%1$d actions</item>

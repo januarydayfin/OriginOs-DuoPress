@@ -104,6 +104,21 @@
             </intent-filter>
         </activity>
 
+        <!-- Обработчик кнопки ассистента в шторке: включается свичем в «Действиях». -->
+        <activity
+            android:name=".AssistantHistoryActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@style/TransparentSwipeTheme">
+            <intent-filter>
+                <action android:name="vivo.intent.action.assistant.suggestionspace" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="vivo.intent.action.assistant.suggestionspace" />
+            </intent-filter>
+        </activity>
+
         <!-- Настраиваемое меню действий (special:menu).
              showWhenLocked/turnScreenOn задаются в коде; тема — полупрозрачная. -->
         <activity
