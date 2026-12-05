@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -138,6 +140,9 @@ internal fun PowerButtonTutorialContent(
                 }
             },
             windowInsets = WindowInsets(0, 0, 0, 0),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = BottomSheetDefaults.ContainerColor,
+            ),
         )
         PrimaryTabRow(
             modifier = Modifier
@@ -182,6 +187,7 @@ internal fun PowerButtonTutorialContent(
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
         val pagerState = if (selectedRegion == TutorialRegion.Global) globalPagerState else chinesePagerState
         val pages = if (selectedRegion == TutorialRegion.Global) GlobalPages else ChinesePages
         HorizontalPager(
@@ -231,7 +237,6 @@ private fun TutorialPage(
                 .testTag("tutorial_image_${region.key}_$index"),
             contentScale = ContentScale.Fit,
         )
-        Spacer(Modifier.height(8.dp))
     }
 }
 

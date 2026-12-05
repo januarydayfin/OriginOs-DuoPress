@@ -27,6 +27,7 @@
 - Повторное открытие должно начинаться с Global/1, а переключение табов внутри одного показа — помнить страницы: `pagerPositionsSurviveTabChanges` в Task 2 и `reopenedTutorialStartsFromGlobalFirstPage` в Task 3.
 - Кнопки помощи/закрытия/действий должны быть доступны TalkBack и иметь touch target не менее 48dp: semantics/assertions в Tasks 2–3; touch targets табов дополнительно проверяются в Task 5.
 - В светлой и тёмной Material You теме капсула таббара должна давать контрастные selected/unselected-состояния без иконок: `tabsUseReverieCapsuleStyle` в Task 5 проверяет точные цвета на контрольной схеме и центрирование label.
+- `TopAppBar` не должен образовывать полосу другого цвета, а текст страницы — прижиматься к таббару: `topBarUsesBottomSheetContainerColor` и `tabBarHasEightDpSpacingBeforePageContent` в Task 6.
 
 ---
 
@@ -130,3 +131,21 @@
 - [ ] **Step 4: Verify targeted green.** Повторить весь `PowerButtonTutorialSheetTest`: ожидаются 11/11 PASS, включая отсутствие вертикальной прокрутки, переключение табов нажатием и сохранение позиций пейджеров.
 - [ ] **Step 5: Run full verification and review.** Выполнить JVM unit tests, lint, debug/release builds и полный AndroidJUnitRunner на CPH2487 без действий на устройстве во время прогона. Перед коммитом выполнить `gitnexus_detect_changes`, `git diff --check`, независимое ревью и KDoc-проверку.
 - [ ] **Step 6: Commit, update PR and install.** Закоммитить `feat: restyle tutorial tabs as Reverie capsule`, отправить ветку в PR #18, обновить описание, установить debug APK на CPH2487 и вручную сверить Global/Chinese с Reverie. Не добавлять атрибуцию ассистента.
+
+### Task 6: Фон TopAppBar и отступ после таббара
+
+**Files:**
+- Modify: `app/src/main/kotlin/com/krayapp/duopress/tutorial/PowerButtonTutorialSheet.kt`
+- Test: `app/src/androidTest/kotlin/com/krayapp/duopress/tutorial/PowerButtonTutorialSheetTest.kt`
+- Docs: `docs/superpowers/specs/2026-12-05-vivo-power-button-tutorial-design.md`, `docs/superpowers/plans/2026-12-05-vivo-power-button-tutorial.md`
+
+**Interfaces:**
+- Consumes: существующие `PowerButtonTutorialContent`, `TopAppBar`, капсульный `PrimaryTabRow` и `BottomSheetDefaults.ContainerColor` из Material 3 1.3.2.
+- Produces: прежние публичные контракты; изменяются только цвет контейнера TopAppBar и вертикальная раскладка между таббаром и пейджером.
+
+- [ ] **Step 1: Write failing visual regression tests.** Добавить `topBarUsesBottomSheetContainerColor`: на контрольной схеме с разными `surface`/`surfaceContainerLow` измерить свободный от текста пиксель TopAppBar и сравнить с фактическим `BottomSheetDefaults.ContainerColor`. Добавить `tabBarHasEightDpSpacingBeforePageContent`: сравнить `step.top - selectedTab.bottom` с 8dp на unclipped DP-границах.
+- [ ] **Step 2: Verify red.** Собрать debug/androidTest APK и запустить оба новых теста на CPH2487. Ожидаются FAIL: TopAppBar использует `surface`, а расстояние между таббаром и текстом равно 0dp.
+- [ ] **Step 3: Implement the two visual fixes.** В `TopAppBar` передать `TopAppBarDefaults.topAppBarColors(containerColor = BottomSheetDefaults.ContainerColor)`. Сразу после капсульного `PrimaryTabRow` добавить `Spacer(Modifier.height(8.dp))`, соответствующий `Space(sSize)` в Reverie; скопированный таббар не менять. Удалить устаревший нижний `Spacer` страницы, который после отказа от прокрутки вместе с интервалом отнимал 24dp и при новом отступе сжимал изображение до нуля при 480dp/fontScale=2.
+- [ ] **Step 4: Verify targeted green.** Повторить весь `PowerButtonTutorialSheetTest`: ожидаются 13/13 PASS, включая капсулу, отсутствие вертикальной прокрутки и прежние accessibility-проверки.
+- [ ] **Step 5: Run full verification and review.** Выполнить JVM unit tests, lint, debug/release builds и полный AndroidJUnitRunner на CPH2487 без действий на устройстве во время прогона. Перед коммитом выполнить `gitnexus_detect_changes`, `git diff --check`, независимое ревью и KDoc-проверку.
+- [ ] **Step 6: Commit, update PR and install.** Закоммитить `fix: align tutorial top bar and tab spacing`, отправить ветку в PR #18, обновить описание, установить debug APK на CPH2487 и вручную проверить однородный фон и отступ. Не добавлять атрибуцию ассистента.

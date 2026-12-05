@@ -5,11 +5,14 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -156,6 +159,42 @@ class PowerButtonTutorialSheetTest {
         selectTab(R.string.tutorial_tab_chinese)
         assertTabLabelsAreCentered()
         assertTabBackgrounds(scheme.surfaceContainer.toArgb(), scheme.primary.toArgb())
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun topBarUsesBottomSheetContainerColor() {
+        val scheme = lightColorScheme()
+        var sheetColor = Color.Unspecified
+        compose.setContent {
+            MaterialTheme(colorScheme = scheme) {
+                sheetColor = BottomSheetDefaults.ContainerColor
+                Surface(modifier = Modifier.fillMaxSize(), color = sheetColor) {
+                    PowerButtonTutorialContent({}, {}, {}, Modifier.fillMaxSize())
+                }
+            }
+        }
+
+        val title = compose.onNodeWithText(text(R.string.tutorial_title)).fetchSemanticsNode().boundsInRoot
+        val density = compose.activity.resources.displayMetrics.density
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        val background = pixels[(title.left - 8 * density).toInt(), title.center.y.toInt()].toArgb()
+        assertEquals("The top bar must match the bottom sheet background", sheetColor.toArgb(), background)
+    }
+
+    @Test
+    fun tabBarHasEightDpSpacingBeforePageContent() {
+        showContent()
+
+        val tab = compose.onNode(hasText(text(R.string.tutorial_tab_global)) and hasClickAction())
+            .getUnclippedBoundsInRoot()
+        val step = compose.onNodeWithText(text(R.string.tutorial_global_step_1)).getUnclippedBoundsInRoot()
+        assertEquals(
+            "The page content must start 8dp below the tab bar",
+            8f,
+            (step.top - tab.bottom).value,
+            0.5f,
+        )
     }
 
     @Test
