@@ -36,6 +36,21 @@
     <string name="actions_configure_handler">Настроить кнопку</string>
     <string name="actions_open_handler_details">Открыть настройки обработчика</string>
     <string name="actions_platform_launch_failed">Не удалось открыть системный экран</string>
+
+    <!-- Туториал включения двойного нажатия -->
+    <string name="tutorial_title">Как включить двойное нажатие</string>
+    <string name="tutorial_tab_global">Глобальный</string>
+    <string name="tutorial_tab_chinese">Китайский</string>
+    <string name="tutorial_step">Шаг %1$d из %2$d</string>
+    <string name="tutorial_open_settings">Открыть настройки</string>
+    <string name="tutorial_open_vivo_wallet">Открыть vivo 钱包</string>
+    <string name="tutorial_global_step_1">Откройте настройки смартфона и перейдите в меню Shortcuts &amp; Accessibility.</string>
+    <string name="tutorial_global_step_2">Перейдите в меню «Кнопка питания» (Power Button).</string>
+    <string name="tutorial_global_step_3">Выберите Open Access Card.</string>
+    <string name="tutorial_chinese_step_1">Откройте приложение vivo 钱包 и перейдите в меню, отмеченное на скриншоте.</string>
+    <string name="tutorial_chinese_step_2">В приложении vivo 钱包 перейдите в меню, отмеченное на скриншоте.</string>
+    <string name="tutorial_chinese_step_3">Включите переключатель, отмеченный на скриншоте.</string>
+
     <string name="ai_next_up">AI Next Up</string>
     <string name="assistant_picker_hint">Настройка кнопки AI Next Up в шторке уведомлений. Выберите действие для DuoPress или верните штатное поведение AI Next Up.</string>
     <string name="assistant_action_failed">Не удалось изменить обработчик кнопки AI Next Up</string>

@@ -1,0 +1,187 @@
+package com.krayapp.duopress.tutorial
+
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.krayapp.duopress.R
+import com.krayapp.duopress.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PowerButtonTutorialSheetTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun globalTutorialIsInitialPageAndOpensSettings() {
+        var settingsOpens = 0
+        showSheet(onOpenSettings = { settingsOpens++ })
+
+        compose.onNodeWithText(text(R.string.tutorial_global_step_1)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tutorial_tab_global)).assertIsSelected()
+        assertCurrentPage("global", 0)
+        compose.onNodeWithText(text(R.string.tutorial_open_settings)).performClick()
+        assertEquals(1, settingsOpens)
+    }
+
+    @Test
+    fun chineseTutorialOpensWalletFromFirstPage() {
+        var walletOpens = 0
+        showContent(onOpenVivoWallet = { walletOpens++ })
+
+        selectTab(R.string.tutorial_tab_chinese)
+        compose.onNodeWithText(text(R.string.tutorial_chinese_step_1)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tutorial_open_vivo_wallet)).performClick()
+        assertEquals(1, walletOpens)
+    }
+
+    @Test
+    fun closeButtonInvokesDismiss() {
+        var dismissals = 0
+        showSheet(onDismiss = { dismissals++ })
+
+        compose.onNodeWithContentDescription(text(R.string.btn_close)).performClick()
+
+        compose.waitUntil(5_000) { dismissals == 1 }
+        assertEquals(1, dismissals)
+    }
+
+    @Test
+    fun pagerPositionsSurviveTabChanges() {
+        showContent()
+
+        swipeToNextPage()
+        compose.onNodeWithText(text(R.string.tutorial_global_step_2)).assertIsDisplayed()
+        selectTab(R.string.tutorial_tab_chinese)
+        compose.onNodeWithText(text(R.string.tutorial_chinese_step_1)).assertIsDisplayed()
+        assertCurrentPage("chinese", 0)
+        selectTab(R.string.tutorial_tab_global)
+
+        compose.onNodeWithText(text(R.string.tutorial_global_step_2)).assertIsDisplayed()
+        assertCurrentPage("global", 1)
+    }
+
+    @Test
+    fun globalPagesSwipeAndUpdateIndicatorsWithoutChangingTab() {
+        showContent()
+
+        swipeToNextPage()
+        compose.onNodeWithText(text(R.string.tutorial_global_step_2)).assertIsDisplayed()
+        assertCurrentPage("global", 1)
+        swipeToNextPage()
+        compose.onNodeWithText(text(R.string.tutorial_global_step_3)).assertIsDisplayed()
+        assertCurrentPage("global", 2)
+        compose.onNodeWithText(text(R.string.tutorial_tab_global)).assertIsSelected()
+    }
+
+    @Test
+    fun chinesePagesSwipeAndUpdateIndicatorsWithoutChangingTab() {
+        showContent()
+        selectTab(R.string.tutorial_tab_chinese)
+
+        swipeToNextPage()
+        compose.onNodeWithText(text(R.string.tutorial_chinese_step_2)).assertIsDisplayed()
+        assertCurrentPage("chinese", 1)
+        swipeToNextPage()
+        compose.onNodeWithText(text(R.string.tutorial_chinese_step_3)).assertIsDisplayed()
+        assertCurrentPage("chinese", 2)
+        compose.onNodeWithText(text(R.string.tutorial_tab_chinese)).assertIsSelected()
+    }
+
+    @Test
+    fun actionAndCloseButtonsHaveAccessibleTouchTargets() {
+        showContent()
+        val close = compose.onNodeWithContentDescription(text(R.string.btn_close))
+        close.assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        compose.onNode(hasText(text(R.string.tutorial_open_settings)) and hasClickAction())
+            .assertHeightIsAtLeast(48.dp)
+
+        selectTab(R.string.tutorial_tab_chinese)
+        compose.onNode(hasText(text(R.string.tutorial_open_vivo_wallet)) and hasClickAction())
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun pageContentScrollsWhilePagerIndicatorsRemainVisible() {
+        showContent(
+            modifier = Modifier.fillMaxWidth().height(480.dp),
+            fontScale = 2f,
+        )
+
+        compose.onNodeWithText(text(R.string.tutorial_global_step_1)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tutorial_open_settings)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("tutorial_image_global_0").performScrollTo().assertIsDisplayed()
+        repeat(3) { page ->
+            compose.onNodeWithTag("tutorial_page_indicator_global_$page").assertIsDisplayed()
+        }
+    }
+
+    private fun showSheet(
+        onDismiss: () -> Unit = {},
+        onOpenSettings: () -> Unit = {},
+        onOpenVivoWallet: () -> Unit = {},
+    ) {
+        compose.setContent {
+            AppTheme {
+                PowerButtonTutorialSheet(onDismiss, onOpenSettings, onOpenVivoWallet)
+            }
+        }
+    }
+
+    private fun showContent(
+        modifier: Modifier = Modifier,
+        fontScale: Float = 1f,
+        onDismiss: () -> Unit = {},
+        onOpenSettings: () -> Unit = {},
+        onOpenVivoWallet: () -> Unit = {},
+    ) {
+        compose.setContent {
+            AppTheme {
+                val currentDensity = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(currentDensity.density, fontScale),
+                ) {
+                    PowerButtonTutorialContent(onDismiss, onOpenSettings, onOpenVivoWallet, modifier)
+                }
+            }
+        }
+    }
+
+    private fun selectTab(@StringRes label: Int) {
+        compose.onNodeWithText(text(label)).performClick()
+    }
+
+    private fun swipeToNextPage() {
+        compose.onNodeWithTag("tutorial_pager").performTouchInput { swipeLeft() }
+    }
+
+    private fun assertCurrentPage(region: String, page: Int) {
+        compose.onNodeWithTag("tutorial_page_indicator_${region}_$page").assertIsSelected()
+    }
+
+    private fun text(@StringRes value: Int): String = compose.activity.resources.getString(value)
+}
