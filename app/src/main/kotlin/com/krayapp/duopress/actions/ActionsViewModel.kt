@@ -45,6 +45,10 @@ data class ActionsState(
     internal val handlerRefreshing: Boolean = false,
 ) {
     internal val platformBusy: Boolean get() = handlerRefreshing || platformRequest != null || inFlightRequestId != null
+
+    /** Требуется ли предложить системный выбор хотя бы для одного маршрута. */
+    internal val needsHandlerSetup: Boolean
+        get() = SwipeRoute.entries.any { handler[it]?.status == HandlerStatus.NoSpecificHandler }
 }
 
 sealed interface ActionsIntent {

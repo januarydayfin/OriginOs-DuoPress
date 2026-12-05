@@ -64,6 +64,28 @@ class ActionsViewModelTest {
     }
 
     @Test
+    fun handlerSetupIsRequiredOnlyForNoSpecificRoute() {
+        fun state(wallet: HandlerStatus, baseApp: HandlerStatus? = null) = ActionsState(
+            handler = HandlerRouting(
+                wallet = HandlerSnapshot(wallet, emptyList()),
+                baseApp = baseApp?.let { HandlerSnapshot(it, emptyList()) },
+            ),
+        )
+
+        assertFalse(ActionsState().needsHandlerSetup)
+        assertFalse(state(HandlerStatus.ThisApp, HandlerStatus.ThisApp).needsHandlerSetup)
+        assertFalse(
+            state(
+                HandlerStatus.OtherApp("example.other", "Other"),
+                HandlerStatus.Unavailable,
+            ).needsHandlerSetup,
+        )
+        assertFalse(state(HandlerStatus.Unavailable, HandlerStatus.Unavailable).needsHandlerSetup)
+        assertTrue(state(HandlerStatus.NoSpecificHandler, HandlerStatus.ThisApp).needsHandlerSetup)
+        assertTrue(state(HandlerStatus.ThisApp, HandlerStatus.NoSpecificHandler).needsHandlerSetup)
+    }
+
+    @Test
     fun settingsUpdateResolvesAssistantLabelWithoutChangingSettings() = runTest {
         repository.saved.value = repository.saved.value.copy(assistantActionId = "ru.nspk.mirpay")
         val before = repository.saved.value
