@@ -232,9 +232,12 @@ internal class PickerSettings : SettingsRepository {
     override fun observe() = saved
     override fun snapshot() = error("Use observable settings")
     override fun update(change: SettingsChange) {
-        require(change is SettingsChange.Target)
         writes.add(change)
-        saved.value = saved.value.copy(targetId = change.id)
+        saved.value = when (change) {
+            is SettingsChange.Target -> saved.value.copy(targetId = change.id)
+            is SettingsChange.AssistantAction -> saved.value.copy(assistantActionId = change.id)
+            else -> error("Unexpected settings change: $change")
+        }
     }
 }
 
