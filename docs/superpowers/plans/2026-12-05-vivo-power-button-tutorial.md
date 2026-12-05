@@ -23,7 +23,7 @@
 
 - Отсутствующий или незапускающийся `com.vivo.wallet` должен вести в Google по `vivo 钱包 apk download`: `missingVivoWalletFallsBackToGoogleSearch`, `failedVivoWalletLaunchFallsBackToGoogleSearch` в Task 1.
 - Отсутствие обработчика настроек или браузера не должно падать: `failedSearchReturnsFalse` и проверка safe-start в Task 1.
-- Малая высота и крупный шрифт не должны обрезать текст/скриншот или прятать индикаторы: `pageContentScrollsWhilePagerIndicatorsRemainVisible` в Task 2.
+- Малая высота и крупный шрифт не должны вызывать вертикальную прокрутку, обрезать скриншот или прятать индикаторы: `pageContentFitsWithoutVerticalScrollingAtLargeFont` в Task 4.
 - Повторное открытие должно начинаться с Global/1, а переключение табов внутри одного показа — помнить страницы: `pagerPositionsSurviveTabChanges` в Task 2 и `reopenedTutorialStartsFromGlobalFirstPage` в Task 3.
 - Кнопки помощи/закрытия/действий должны быть доступны TalkBack и иметь touch target не менее 48dp: semantics/assertions в Tasks 2–3.
 
@@ -62,11 +62,11 @@
 - Потребляет callbacks Task 1 только через wiring Task 3, без Android Context в composable.
 
 - [ ] **Step 1: Write failing sheet tests.** Проверить первоначальный Global/1; клики по `tutorial_open_settings` и `tutorial_open_vivo_wallet` передают ровно один callback; закрытие вызывает `onDismiss`. Добавить `pagerPositionsSurviveTabChanges`: Global/2 остаётся Global/2 после перехода на Chinese и обратно. Пролистать оба региона до страниц 2 и 3, проверяя тексты и `assertIsSelected()` соответствующих точек; свайп страницы не меняет таб.
-- [ ] **Step 2: Add accessibility and compact-layout tests.** Close и обе action-кнопки имеют click action и высоту не менее 48dp. В `pageContentScrollsWhilePagerIndicatorsRemainVisible` задать `fontScale = 2f` и высоту viewport 480dp, прокрутить содержимое первой страницы и убедиться, что текст, кнопка и три индикатора доступны.
+- [ ] **Step 2: Add accessibility and compact-layout tests.** Close и обе action-кнопки имеют click action и высоту не менее 48dp. Компактное поведение без вертикальной прокрутки проверяется отдельно в Task 4; здесь убедиться, что индикаторы остаются доступны при `fontScale = 2f` и высоте viewport 480dp.
 - [ ] **Step 3: Verify red.** Запустить `bash gradlew :app:assembleDebugAndroidTest` и targeted `PowerButtonTutorialSheetTest` при наличии устройства; ожидаются отсутствующие composable и ресурсы.
 - [ ] **Step 4: Add exact localized content.** Добавить `tutorial_title`, `tutorial_tab_global`, `tutorial_tab_chinese`, `tutorial_step`, `tutorial_open_settings`, `tutorial_open_vivo_wallet`, шесть `tutorial_<region>_step_<n>`. RU: «Глобальный»/«Китайский», EN: «Global»/«Chinese»; формулировки — дословно по разделу «Содержимое» spec. Использовать существующий `btn_close` для close.
 - [ ] **Step 5: Implement the sheet.** В Material 3 1.3.2 использовать `ModalBottomSheet`, `rememberModalBottomSheetState(skipPartiallyExpanded = true)`, полноразмерный modifier и `sheetMaxWidth = Dp.Unspecified`. Добавить заголовок с close, `PrimaryTabRow`, два `rememberPagerState { 3 }` и отображение только выбранного региона через `when`, без pager для табов. Под каждым `HorizontalPager` показать три точки с localized `tutorial_step` и selected-semantics.
-- [ ] **Step 6: Implement reusable page content.** Страница — вертикально прокручиваемая Column: текст, опциональная Button, Image. Пейджер занимает оставшуюся высоту, индикаторы закреплены под ним; Image использует `fillMaxWidth` и `ContentScale.Fit`, декоративный `contentDescription = null`. Скопировать исходники из `~/Downloads/Global/{1,2,3}.jpg` и `~/Downloads/Chinese/{1,2,3}.jpg` в соответствующие resource names.
+- [ ] **Step 6: Implement reusable page content.** Страница — Column без вертикальной прокрутки: текст, опциональная Button, Image. Пейджер занимает оставшуюся высоту, индикаторы закреплены под ним; Image использует оставшуюся высоту страницы и `ContentScale.Fit`, декоративный `contentDescription = null`. Скопировать исходники из `~/Downloads/Global/{1,2,3}.jpg` и `~/Downloads/Chinese/{1,2,3}.jpg` в соответствующие resource names.
 - [ ] **Step 7: Verify green and commit.** Запустить targeted sheet tests и `bash gradlew :app:assembleDebug :app:lintDebug`; после detect-changes/diff-check коммит `feat: add vivo power button tutorial sheet`.
 
 ### Task 3: TopAppBar Actions и сквозное подключение
@@ -92,3 +92,22 @@
 - [ ] **Step 5: Verify targeted green and regressions.** Запустить `ActionsScreenTest`, `AppNavHostTest`, `PowerButtonTutorialSheetTest`, `TutorialLauncherTest`, `ComposeAppIntegrationTest`. Проверить, что help отсутствует вне Actions, заголовок не дублируется в body, external buttons остаются в sheet после возврата из внешнего приложения.
 - [ ] **Step 6: Run full verification.** Выполнить `bash gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease` и `git diff --check`. Затем `bash gradlew :app:connectedDebugAndroidTest` на доступном тестовом устройстве/эмуляторе; отдельно записать недоступные device-проверки. На устройстве вручную проверить RU/EN, светлую/тёмную тему, крупный шрифт, полноэкранную высоту, читаемость шести скриншотов и возврат из Settings/vivo 钱包/Google.
 - [ ] **Step 7: Final review and commit.** Выполнить `gitnexus_detect_changes`, сверить diff только с туториалом/Actions toolbar, обновить актуальный KDoc и закоммитить `feat: open vivo tutorial from actions toolbar`. Не добавлять атрибуцию ассистента.
+
+### Task 4: Страница пейджера без вертикальной прокрутки
+
+**Files:**
+- Modify: `app/src/main/kotlin/com/krayapp/duopress/tutorial/PowerButtonTutorialSheet.kt`
+- Test: `app/src/androidTest/kotlin/com/krayapp/duopress/tutorial/PowerButtonTutorialSheetTest.kt`
+- Docs: `docs/superpowers/specs/2026-12-05-vivo-power-button-tutorial-design.md`, `docs/superpowers/plans/2026-12-05-vivo-power-button-tutorial.md`
+
+**Interfaces:**
+- Consumes: существующие `PowerButtonTutorialContent`, `TutorialPage` и test tags `tutorial_pager`, `tutorial_page_<region>_<index>`, `tutorial_image_<region>_<index>`.
+- Produces: прежний публичный контракт туториала; меняется только внутренняя раскладка страницы.
+
+- [ ] **Step 1: Replace the scrolling regression test.** Заменить `pageContentScrollsWhilePagerIndicatorsRemainVisible` на `pageContentFitsWithoutVerticalScrollingAtLargeFont`: при viewport 480dp и `fontScale = 2f` текст, action-кнопка, изображение и индикаторы должны быть видимы без `performScrollTo`; границы изображения должны оставаться внутри пейджера, а вертикальный свайп не должен менять положение содержимого.
+- [ ] **Step 2: Replace the full-width image expectation.** Переименовать `tutorialImagesFillAvailablePageWidth` в проверку того, что изображение занимает доступную область под текстом/кнопкой и не выходит за пределы пейджера. Удалить pixel-assertions обязательного заполнения боковых краёв: `ContentScale.Fit` теперь допускает пустые области по бокам.
+- [ ] **Step 3: Verify red.** Собрать debug и androidTest APK, установить их на CPH2487 и запустить `PowerButtonTutorialSheetTest` через `am instrument`. Ожидается FAIL новых проверок на текущей ширине скриншота и наличии вертикальной прокрутки.
+- [ ] **Step 4: Implement fit-within-remaining-height layout.** В `TutorialPage` удалить `verticalScroll`/`rememberScrollState`; текст и опциональная кнопка оставить с естественной высотой, изображению дать оставшуюся высоту через существующий Compose `weight`, сохранив `fillMaxWidth`, `ContentScale.Fit`, `contentDescription = null` и test tag. Убрать ставшие ненужными sizing-обёртки и imports, не меняя остальные экраны.
+- [ ] **Step 5: Verify targeted green.** Повторить `PowerButtonTutorialSheetTest`: ожидаются 10/10 PASS, включая крупный шрифт, доступные touch targets, свайпы и независимые позиции пейджеров.
+- [ ] **Step 6: Run full verification and review.** Выполнить JVM unit tests, lint, debug/release builds и полный AndroidJUnitRunner на CPH2487. Перед коммитом выполнить `gitnexus_detect_changes` и `git diff --check`, провести независимое ревью diff и проверить актуальность KDoc.
+- [ ] **Step 7: Commit, update PR and install.** Закоммитить `fix: fit tutorial pages without vertical scrolling`, отправить ветку в существующий PR #18, установить актуальный debug APK на CPH2487 и запустить `MainActivity`. Не добавлять атрибуцию ассистента.

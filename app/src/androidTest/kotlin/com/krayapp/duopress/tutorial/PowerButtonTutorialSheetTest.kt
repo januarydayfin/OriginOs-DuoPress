@@ -2,42 +2,34 @@ package com.krayapp.duopress.tutorial
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.krayapp.duopress.R
 import com.krayapp.duopress.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -138,15 +130,29 @@ class PowerButtonTutorialSheetTest {
     }
 
     @Test
-    fun pageContentScrollsWhilePagerIndicatorsRemainVisible() {
+    fun pageContentFitsWithoutVerticalScrollingAtLargeFont() {
         showContent(
             modifier = Modifier.fillMaxWidth().height(480.dp),
             fontScale = 2f,
         )
 
-        compose.onNodeWithText(text(R.string.tutorial_global_step_1)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.tutorial_open_settings)).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("tutorial_image_global_0").performScrollTo().assertIsDisplayed()
+        val step = compose.onNodeWithText(text(R.string.tutorial_global_step_1))
+        val initialStepTop = step.getUnclippedBoundsInRoot().top.value
+        compose.onNodeWithTag("tutorial_page_global_0").performTouchInput { swipeUp() }
+        assertEquals(
+            "The page must not move after a vertical swipe",
+            initialStepTop,
+            step.getUnclippedBoundsInRoot().top.value,
+            1f,
+        )
+
+        step.assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tutorial_open_settings)).assertIsDisplayed()
+        val image = compose.onNodeWithTag("tutorial_image_global_0").assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+        val pager = compose.onNodeWithTag("tutorial_pager").getUnclippedBoundsInRoot()
+        assertTrue("The image must start inside the pager", image.top >= pager.top)
+        assertTrue("The image must end inside the pager", image.bottom <= pager.bottom)
         repeat(3) { page ->
             compose.onNodeWithTag("tutorial_page_indicator_global_$page").assertIsDisplayed()
         }
@@ -165,29 +171,20 @@ class PowerButtonTutorialSheetTest {
     }
 
     @Test
-    fun tutorialImagesFillAvailablePageWidth() {
-        val scheme = lightColorScheme()
-        compose.setContent {
-            MaterialTheme(colorScheme = scheme) {
-                Surface(modifier = Modifier.fillMaxSize(), color = scheme.surface) {
-                    PowerButtonTutorialContent({}, {}, {}, Modifier.fillMaxSize())
-                }
-            }
-        }
+    fun tutorialImageFitsRemainingPageSpace() {
+        showContent(modifier = Modifier.fillMaxWidth().height(480.dp))
         selectTab(R.string.tutorial_tab_chinese)
 
-        val pagerWidth = compose.onNodeWithTag("tutorial_pager").fetchSemanticsNode().boundsInRoot.width
-        val image = compose.onNodeWithTag("tutorial_image_chinese_0").fetchSemanticsNode().boundsInRoot
-        val density = compose.activity.resources.displayMetrics.density
-        val expectedContentWidth = pagerWidth - 40 * density
-        assertEquals("The image must match the page content width", expectedContentWidth, image.width, 1f)
+        val pager = compose.onNodeWithTag("tutorial_pager").getUnclippedBoundsInRoot()
+        val action = compose.onNodeWithText(text(R.string.tutorial_open_vivo_wallet))
+            .getUnclippedBoundsInRoot()
+        val image = compose.onNodeWithTag("tutorial_image_chinese_0").assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
 
-        val pixels = compose.onRoot().captureToImage().toPixelMap()
-        val y = image.top.toInt() + 8
-        val leftEdge = pixels[image.left.toInt() + 8, y].toArgb()
-        val rightEdge = pixels[image.right.toInt() - 8, y].toArgb()
-        assertNotEquals("The screenshot must reach the left content edge", scheme.surface.toArgb(), leftEdge)
-        assertNotEquals("The screenshot must reach the right content edge", scheme.surface.toArgb(), rightEdge)
+        assertTrue("The image must remain below the action", image.top >= action.bottom)
+        assertTrue("The image must fit within the left pager edge", image.left >= pager.left)
+        assertTrue("The image must fit within the right pager edge", image.right <= pager.right)
+        assertTrue("The image must fit within the remaining pager height", image.bottom <= pager.bottom)
     }
 
     private fun showSheet(

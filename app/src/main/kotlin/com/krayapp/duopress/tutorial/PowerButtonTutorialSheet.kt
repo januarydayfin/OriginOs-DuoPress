@@ -7,7 +7,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,13 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -177,7 +173,6 @@ private fun TutorialPage(
     Column(
         modifier = modifier
             .padding(horizontal = 20.dp)
-            .verticalScroll(rememberScrollState())
             .testTag("tutorial_page_${region.key}_$index"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -187,18 +182,15 @@ private fun TutorialPage(
             TutorialAction.VivoWallet -> TutorialButton(R.string.tutorial_open_vivo_wallet, onOpenVivoWallet)
             null -> Unit
         }
-        val painter = painterResource(page.image)
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val ratio = painter.intrinsicSize.width / painter.intrinsicSize.height
-            Image(
-                painter = painter,
-                contentDescription = null,
-                modifier = Modifier
-                    .requiredSize(width = maxWidth, height = maxWidth / ratio)
-                    .testTag("tutorial_image_${region.key}_$index"),
-                contentScale = ContentScale.Fit,
-            )
-        }
+        Image(
+            painter = painterResource(page.image),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .testTag("tutorial_image_${region.key}_$index"),
+            contentScale = ContentScale.Fit,
+        )
         Spacer(Modifier.height(8.dp))
     }
 }
