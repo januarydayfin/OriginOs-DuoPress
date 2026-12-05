@@ -34,6 +34,22 @@
     <string name="actions_configure_handler">Set up button</string>
     <string name="actions_open_handler_details">Open handler settings</string>
     <string name="actions_platform_launch_failed">Could not open the system screen</string>
+
+    <!-- Double-press activation tutorial -->
+    <string name="tutorial_title">Enable double press</string>
+    <string name="tutorial_open">Open tutorial</string>
+    <string name="tutorial_tab_global">Global</string>
+    <string name="tutorial_tab_chinese">Chinese</string>
+    <string name="tutorial_step">Step %1$d of %2$d</string>
+    <string name="tutorial_open_settings">Open settings</string>
+    <string name="tutorial_open_vivo_wallet">Open vivo 钱包</string>
+    <string name="tutorial_global_step_1">Open your phone’s Settings and go to Shortcuts &amp; Accessibility.</string>
+    <string name="tutorial_global_step_2">Open Power Button.</string>
+    <string name="tutorial_global_step_3">Select Open Access Card.</string>
+    <string name="tutorial_chinese_step_1">Open vivo 钱包 and go to the menu highlighted in the screenshot.</string>
+    <string name="tutorial_chinese_step_2">In vivo 钱包, open the menu highlighted in the screenshot.</string>
+    <string name="tutorial_chinese_step_3">Turn on the switch highlighted in the screenshot.</string>
+
     <string name="ai_next_up">AI Next Up</string>
     <string name="assistant_picker_hint">Set up the AI Next Up button in the notification shade. Choose an action for DuoPress or restore the default AI Next Up behavior.</string>
     <string name="assistant_action_failed">Could not change the AI Next Up button handler</string>

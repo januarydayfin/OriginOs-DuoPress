@@ -55,12 +55,32 @@ class AppNavHostTest {
     fun showHost() {
         compose.setContent {
             AppTheme {
-                AppNavHost(render = { route, entry, navigator ->
-                    if (route == AppRoute.Actions) SideEffect { actionsEntry = entry }
-                    TestScreen(route, entry, navigator, onLockscreenEdit = { lockscreenEdits++ })
-                })
+                AppNavHost(
+                    actionsToolbarActions = {
+                        Button(onClick = {}, modifier = Modifier.testTag("actions_help")) { Text("Help") }
+                    },
+                    render = { route, entry, navigator ->
+                        if (route == AppRoute.Actions) SideEffect { actionsEntry = entry }
+                        TestScreen(route, entry, navigator, onLockscreenEdit = { lockscreenEdits++ })
+                    },
+                )
             }
         }
+    }
+
+    @Test
+    fun actionsToolbarSlotAppearsOnlyOnActionsRoot() {
+        val help = compose.onNodeWithTag("actions_help")
+        help.assertIsDisplayed()
+
+        compose.onNode(settingsTab).performClick()
+        help.assertDoesNotExist()
+        compose.onNode(diagnosticsTab).performClick()
+        help.assertDoesNotExist()
+        compose.onNode(actionsTab and isSelectable()).performClick()
+        help.assertIsDisplayed()
+        compose.onNodeWithText("Pick action").performClick()
+        help.assertDoesNotExist()
     }
 
     @Test
@@ -242,7 +262,7 @@ class AppNavHostTest {
     private fun assertSelectedTab(tab: SemanticsMatcher) {
         compose.onAllNodes(isSelectable()).assertCountEquals(3)
         compose.onAllNodes(isSelected()).assertCountEquals(1)
-        compose.onNode(tab).assertIsSelected()
+        compose.onNode(tab and isSelectable()).assertIsSelected()
     }
 }
 
