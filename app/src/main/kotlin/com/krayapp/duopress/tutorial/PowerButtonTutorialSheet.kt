@@ -3,8 +3,10 @@ package com.krayapp.duopress.tutorial
 import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,20 +24,22 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -55,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.krayapp.duopress.R
 import com.krayapp.duopress.ui.theme.AppTheme
 import kotlinx.coroutines.launch
@@ -105,7 +111,7 @@ fun PowerButtonTutorialSheet(
  * @param onOpenVivoWallet открывает vivo 钱包 либо поиск приложения для Chinese-инструкции.
  * @param modifier модификатор корневого контейнера содержимого.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun PowerButtonTutorialContent(
     onDismiss: () -> Unit,
@@ -133,13 +139,47 @@ internal fun PowerButtonTutorialContent(
             },
             windowInsets = WindowInsets(0, 0, 0, 0),
         )
-        PrimaryTabRow(selectedTabIndex = selectedRegion.ordinal) {
-            TutorialRegion.entries.forEach { region ->
-                Tab(
-                    selected = selectedRegion == region,
-                    onClick = { selectedRegion = region },
-                    text = { Text(stringResource(region.label)) },
+        PrimaryTabRow(
+            modifier = Modifier
+                .padding(horizontal = 12.dp)
+                .clip(RoundedCornerShape(999.dp)),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            selectedTabIndex = selectedRegion.ordinal,
+            divider = {
+            },
+            indicator = {
+                Box(
+                    modifier = Modifier
+                        .tabIndicatorOffset(selectedRegion.ordinal)
+                        .fillMaxSize()
+                        .padding(4.dp)
+                        .background(MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(999.dp))
+                        .height(2.dp),
                 )
+            },
+        ) {
+            TutorialRegion.entries.forEach { region ->
+                CompositionLocalProvider(
+                    LocalRippleConfiguration provides null,
+                ) {
+                    val selected = selectedRegion == region
+                    Row(
+                        modifier = Modifier
+                            .zIndex(1f)
+                            .semantics(mergeDescendants = true) { this.selected = selected }
+                            .padding(vertical = 20.dp)
+                            .fillMaxSize()
+                            .combinedClickable(onClick = { selectedRegion = region }),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = stringResource(region.label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = tabForegroundColor(selected),
+                        )
+                    }
+                }
             }
         }
         val pagerState = if (selectedRegion == TutorialRegion.Global) globalPagerState else chinesePagerState
@@ -201,6 +241,10 @@ private fun TutorialButton(@StringRes label: Int, onClick: () -> Unit) {
         Text(stringResource(label))
     }
 }
+
+@Composable
+private fun tabForegroundColor(selected: Boolean) =
+    if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
 
 @Composable
 private fun PagerIndicators(region: TutorialRegion, pagerState: PagerState) {

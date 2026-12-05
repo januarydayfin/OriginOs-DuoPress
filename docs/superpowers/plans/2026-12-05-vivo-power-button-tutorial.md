@@ -25,7 +25,8 @@
 - Отсутствие обработчика настроек или браузера не должно падать: `failedSearchReturnsFalse` и проверка safe-start в Task 1.
 - Малая высота и крупный шрифт не должны вызывать вертикальную прокрутку, обрезать скриншот или прятать индикаторы: `pageContentFitsWithoutVerticalScrollingAtLargeFont` в Task 4.
 - Повторное открытие должно начинаться с Global/1, а переключение табов внутри одного показа — помнить страницы: `pagerPositionsSurviveTabChanges` в Task 2 и `reopenedTutorialStartsFromGlobalFirstPage` в Task 3.
-- Кнопки помощи/закрытия/действий должны быть доступны TalkBack и иметь touch target не менее 48dp: semantics/assertions в Tasks 2–3.
+- Кнопки помощи/закрытия/действий должны быть доступны TalkBack и иметь touch target не менее 48dp: semantics/assertions в Tasks 2–3; touch targets табов дополнительно проверяются в Task 5.
+- В светлой и тёмной Material You теме капсула таббара должна давать контрастные selected/unselected-состояния без иконок: `tabsUseReverieCapsuleStyle` в Task 5 проверяет точные цвета на контрольной схеме и центрирование label.
 
 ---
 
@@ -111,3 +112,21 @@
 - [ ] **Step 5: Verify targeted green.** Повторить `PowerButtonTutorialSheetTest`: ожидаются 10/10 PASS, включая крупный шрифт, доступные touch targets, свайпы и независимые позиции пейджеров.
 - [ ] **Step 6: Run full verification and review.** Выполнить JVM unit tests, lint, debug/release builds и полный AndroidJUnitRunner на CPH2487. Перед коммитом выполнить `gitnexus_detect_changes` и `git diff --check`, провести независимое ревью diff и проверить актуальность KDoc.
 - [ ] **Step 7: Commit, update PR and install.** Закоммитить `fix: fit tutorial pages without vertical scrolling`, отправить ветку в существующий PR #18, установить актуальный debug APK на CPH2487 и запустить `MainActivity`. Не добавлять атрибуцию ассистента.
+
+### Task 5: Капсульный таббар в стиле Reverie
+
+**Files:**
+- Modify: `app/src/main/kotlin/com/krayapp/duopress/tutorial/PowerButtonTutorialSheet.kt`
+- Test: `app/src/androidTest/kotlin/com/krayapp/duopress/tutorial/PowerButtonTutorialSheetTest.kt`
+- Docs: `docs/superpowers/specs/2026-12-05-vivo-power-button-tutorial-design.md`, `docs/superpowers/plans/2026-12-05-vivo-power-button-tutorial.md`
+
+**Interfaces:**
+- Consumes: существующие `TutorialRegion`, `selectedRegion`, Material 3 `PrimaryTabRow` и готовый блок Reverie `MainScreen.kt:146-203`.
+- Produces: прежние tab labels, click/selected semantics и независимые пейджеры; новые test tags не требуются — тесты используют text/click semantics и пиксели фона.
+
+- [ ] **Step 1: Write the failing visual regression test.** Добавить `tabsUseReverieCapsuleStyle`: на контрольной `lightColorScheme` измерить фон внутри selected tab как `primary`, unselected как `surfaceContainer`, проверить те же цвета после смены таба и центрирование текста по горизонтали без иконки. В `actionAndCloseButtonsHaveAccessibleTouchTargets` добавить высоту обоих табов не менее 48dp и сохранить `assertIsSelected`.
+- [ ] **Step 2: Verify red.** Собрать debug/androidTest APK и запустить `PowerButtonTutorialSheetTest#tabsUseReverieCapsuleStyle` на CPH2487. Ожидается FAIL: исходный `PrimaryTabRow` не даёт selected-заливку `primary` в центре таба.
+- [ ] **Step 3: Copy the Reverie capsule implementation.** Перенести блок `WalpSchedule/.../MainScreen.kt:146-203`: `PrimaryTabRow` с horizontal padding 12dp, `RoundedCornerShape(999.dp)`, `surfaceContainer`, пустым divider и indicator `tabIndicatorOffset(...).fillMaxSize().padding(4.dp).background(primary, RoundedCornerShape(999.dp))`. Скопировать Row с `zIndex(1f)`, vertical padding 20dp, `fillMaxSize`, `combinedClickable`, центрированием и `LocalRippleConfiguration provides null`; удалить Icon/Space/long-click. Нажатие заменить на `selectedRegion = region`, текст оставить `labelLarge` с `onPrimary`/`primary`; добавить только `semantics(mergeDescendants = true) { selected = ... }`, не переписывая блок на стандартные `Tab`.
+- [ ] **Step 4: Verify targeted green.** Повторить весь `PowerButtonTutorialSheetTest`: ожидаются 11/11 PASS, включая отсутствие вертикальной прокрутки, переключение табов нажатием и сохранение позиций пейджеров.
+- [ ] **Step 5: Run full verification and review.** Выполнить JVM unit tests, lint, debug/release builds и полный AndroidJUnitRunner на CPH2487 без действий на устройстве во время прогона. Перед коммитом выполнить `gitnexus_detect_changes`, `git diff --check`, независимое ревью и KDoc-проверку.
+- [ ] **Step 6: Commit, update PR and install.** Закоммитить `feat: restyle tutorial tabs as Reverie capsule`, отправить ветку в PR #18, обновить описание, установить debug APK на CPH2487 и вручную сверить Global/Chinese с Reverie. Не добавлять атрибуцию ассистента.

@@ -2,16 +2,23 @@ package com.krayapp.duopress.tutorial
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -19,6 +26,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -121,12 +129,33 @@ class PowerButtonTutorialSheetTest {
         showContent()
         val close = compose.onNodeWithContentDescription(text(R.string.btn_close))
         close.assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        listOf(R.string.tutorial_tab_global, R.string.tutorial_tab_chinese).forEach { label ->
+            compose.onNode(hasText(text(label)) and hasClickAction()).assertHeightIsAtLeast(48.dp)
+        }
         compose.onNode(hasText(text(R.string.tutorial_open_settings)) and hasClickAction())
             .assertHeightIsAtLeast(48.dp)
 
         selectTab(R.string.tutorial_tab_chinese)
         compose.onNode(hasText(text(R.string.tutorial_open_vivo_wallet)) and hasClickAction())
             .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun tabsUseReverieCapsuleStyle() {
+        val scheme = lightColorScheme()
+        compose.setContent {
+            MaterialTheme(colorScheme = scheme) {
+                Surface(modifier = Modifier.fillMaxSize(), color = scheme.surface) {
+                    PowerButtonTutorialContent({}, {}, {}, Modifier.fillMaxSize())
+                }
+            }
+        }
+
+        assertTabLabelsAreCentered()
+        assertTabBackgrounds(scheme.primary.toArgb(), scheme.surfaceContainer.toArgb())
+        selectTab(R.string.tutorial_tab_chinese)
+        assertTabLabelsAreCentered()
+        assertTabBackgrounds(scheme.surfaceContainer.toArgb(), scheme.primary.toArgb())
     }
 
     @Test
@@ -216,6 +245,36 @@ class PowerButtonTutorialSheetTest {
                 }
             }
         }
+    }
+
+    private fun assertTabLabelsAreCentered() {
+        listOf(R.string.tutorial_tab_global, R.string.tutorial_tab_chinese).forEach { label ->
+            val tab = compose.onNode(hasText(text(label)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+            val textBounds = compose.onNodeWithText(text(label), useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals("The tab label must stay centered without an icon", tab.center.x, textBounds.center.x, 1f)
+        }
+    }
+
+    private fun assertTabBackgrounds(globalColor: Int, chineseColor: Int) {
+        val density = compose.activity.resources.displayMetrics.density
+        val inset = 24 * density
+        val global = compose.onNode(hasText(text(R.string.tutorial_tab_global)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        val chinese = compose.onNode(hasText(text(R.string.tutorial_tab_chinese)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+
+        assertEquals(
+            "The Global tab must use the expected capsule background",
+            globalColor,
+            pixels[(global.left + inset).toInt(), global.center.y.toInt()].toArgb(),
+        )
+        assertEquals(
+            "The Chinese tab must use the expected capsule background",
+            chineseColor,
+            pixels[(chinese.left + inset).toInt(), chinese.center.y.toInt()].toArgb(),
+        )
     }
 
     private fun selectTab(@StringRes label: Int) {
