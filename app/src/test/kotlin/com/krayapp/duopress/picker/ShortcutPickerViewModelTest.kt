@@ -403,6 +403,40 @@ class ShortcutPickerViewModelTest : PickerViewModelTestFixture() {
     }
 
     @Test
+    fun assistantShortcutIsNotSelectedWhileHandlerDisabled() = runTest {
+        repository.saved.value = repository.saved.value.copy(
+            assistantActionId = "shortcut:com.example.app:send%2B%25%3Afast:Pay+%2B%25%3A+now",
+        )
+        val model = assistantModel(FakeAssistantHistoryControl())
+
+        runCurrent()
+
+        assertNull(model.state.value.selectedShortcut)
+    }
+
+    @Test
+    fun assistantShortcutClearsSelectionDuringSaving() = runTest {
+        val canonical = "shortcut:com.example.app:send%2B%25%3Afast:Pay+%2B%25%3A+now"
+        repository.saved.value = repository.saved.value.copy(assistantActionId = canonical)
+        val handler = FakeAssistantHistoryControl().apply { enabled = true }
+        catalog.entries = listOf(AppEntry(packageName, "Example"))
+        gateway.enqueue().complete(listOf(shortcut))
+        val model = assistantModel(handler)
+        runCurrent()
+        model.onIntent(ShortcutPickerIntent.ToggleApp(packageName))
+        runCurrent()
+        assertNotNull(model.state.value.selectedShortcut)
+
+        model.onIntent(ShortcutPickerIntent.PickShortcut(packageName, shortcut.id, ""))
+
+        assertEquals(PickerSelection.Saving, model.state.value.selection)
+        assertNull(model.state.value.selectedShortcut)
+        runCurrent()
+        assertTrue(model.state.value.selectionComplete)
+        assertNotNull(model.state.value.selectedShortcut)
+    }
+
+    @Test
     fun assistantShortcutUsesOwnSettingAndEnablesHandler() = runTest {
         catalog.entries = listOf(AppEntry(packageName, "Example"))
         gateway.enqueue().complete(listOf(shortcut))
@@ -479,6 +513,7 @@ class ShortcutPickerViewModelTest : PickerViewModelTestFixture() {
         assertEquals(PickerSelection.Failed, model.state.value.selection)
         assertFalse(model.state.value.selectionComplete)
         assertFalse(handler.enabled)
+        assertNull(model.state.value.selectedShortcut)
         assertEquals(
             "shortcut:com.example.app:send%2B%25%3Afast:Pay+%2B%25%3A+now",
             repository.saved.value.assistantActionId,

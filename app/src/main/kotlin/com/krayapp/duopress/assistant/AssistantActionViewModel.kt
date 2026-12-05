@@ -108,7 +108,9 @@ class AssistantActionViewModel(
                 }
             }
             AssistantActionIntent.PickManualPackage -> {
-                state.value.manualPackage.trim().takeIf(String::isNotEmpty)?.let(::selectAction)
+                state.value.manualPackage.trim()
+                    .takeIf { it.isNotEmpty() && ':' !in it }
+                    ?.let(::selectAction)
             }
             is AssistantActionIntent.ChangeManualPackage -> {
                 savedStateHandle[MANUAL_PACKAGE] = intent.value

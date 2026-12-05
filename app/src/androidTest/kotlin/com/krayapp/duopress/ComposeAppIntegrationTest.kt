@@ -29,6 +29,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -287,6 +288,49 @@ class ComposeAppIntegrationTest {
         assertActions()
         compose.onNode(heading(R.string.picker_section_apps)).assertDoesNotExist()
         compose.onNode(heading(R.string.ai_next_up)).assertDoesNotExist()
+    }
+
+    @Test
+    fun assistantShortcutIsNotSelectedWhileDisabledOrEnableFails() {
+        val owner = "com.android.settings"
+        val label = "Assistant shortcut"
+        val gateway = object : ShortcutGateway {
+            override fun status() = ShizukuShortcuts.Status.OK
+            override fun canRequestPermission() = false
+            override suspend fun shortcuts(packageName: String) =
+                listOf(ShortcutEntry(packageName, "home", label, ShortcutKind.Dynamic, 0))
+        }
+        MainActivity.dependenciesOverride = {
+            AppDependencies(
+                it,
+                shortcuts = gateway,
+                shortcutControl = FakeShizuku(),
+                isSupportedDevice = { true },
+                shizukuInstalled = { true },
+                assistantHistoryControl = assistant,
+            )
+        }
+        assistant.ignoreToggle = true
+        assertTrue(prefs.edit().putString("assistant_action", "shortcut:$owner:home:Assistant+shortcut").commit())
+        launch()
+        openAssistantPicker()
+        val shortcuts = text(R.string.name_shortcuts) and hasClickAction()
+        compose.onNode(hasScrollAction()).performScrollToNode(shortcuts)
+        compose.onNode(shortcuts).performClick()
+        compose.onNode(heading(R.string.shortcut_picker_title)).assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and text(R.string.shortcut_picker_search_hint)).performTextInput(owner)
+        val ownerRow = hasText(owner) and hasSetTextAction().not()
+        compose.waitUntil(5_000) { compose.onAllNodes(ownerRow).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(ownerRow).performClick()
+        val row = hasText(label) and hasSetTextAction().not()
+        compose.waitUntil(5_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNode(row and isSelected()).assertDoesNotExist()
+        compose.onNode(row).performClick()
+
+        compose.onNode(heading(R.string.shortcut_picker_title)).assertIsDisplayed()
+        compose.onNode(row and isSelected()).assertDoesNotExist()
+        assertTrue(!assistant.enabled)
     }
 
     @Test
@@ -1269,11 +1313,12 @@ class ComposeAppIntegrationTest {
 
 private class FakeAssistantControl : AssistantHistoryControl {
     @Volatile var enabled = false
+    var ignoreToggle = false
 
     override fun isEnabled(): Boolean = enabled
 
     override fun setEnabled(enabled: Boolean): Boolean {
-        this.enabled = enabled
+        if (!ignoreToggle) this.enabled = enabled
         return this.enabled
     }
 }

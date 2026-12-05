@@ -54,6 +54,7 @@ data class ShortcutPickerState(
     val access: ShortcutAccess = ShortcutAccess.Checking,
     val query: String = "",
     val selectedShortcut: ShortcutAction? = null,
+    val assistantEnabled: Boolean? = null,
     val platformRequest: PlatformRequest? = null,
     val permissionRequestId: Long? = null,
     val canOpenShizuku: Boolean = false,
@@ -116,6 +117,7 @@ class ShortcutPickerViewModel(
     private var searchablePackages = savedStateHandle.get<ArrayList<String>>(SEARCHABLE_PACKAGES).orEmpty().toSet()
     private var expanded = savedStateHandle.get<ArrayList<String>>(EXPANDED_APPS).orEmpty().toSet()
     private var collapsedInSearch = savedStateHandle.get<ArrayList<String>>(COLLAPSED_IN_SEARCH).orEmpty().toSet()
+    private var assistantActionId: String? = null
 
     init {
         viewModelScope.launch {
@@ -124,11 +126,16 @@ class ShortcutPickerViewModel(
                     when (target) {
                         ShortcutPickTarget.MainAction -> it.copy(selectedShortcut = ShortcutAction.parse(settings.targetId))
                         ShortcutPickTarget.MenuItem -> it.copy(menuItems = settings.menuItems)
-                        ShortcutPickTarget.AssistantAction ->
-                            it.copy(selectedShortcut = ShortcutAction.parse(settings.assistantActionId))
+                        ShortcutPickTarget.AssistantAction -> {
+                            assistantActionId = settings.assistantActionId
+                            it.copy(selectedShortcut = selectedAssistantShortcut(it))
+                        }
                     }
                 }
             }
+        }
+        if (target == ShortcutPickTarget.AssistantAction) {
+            viewModelScope.launch { refreshAssistantSelection() }
         }
         if (savedStateHandle.get<Boolean>(PERMISSION_IN_FLIGHT) == true) {
             // После смерти процесса ID и слушатель не восстанавливаются: только ручное продолжение.
@@ -407,7 +414,13 @@ class ShortcutPickerViewModel(
             ?.firstOrNull { it.id == intent.shortcutId && it.packageName == intent.packageName }
             ?: return
         val action = ShortcutAction(shortcut.packageName, shortcut.id, shortcut.label)
-        mutableState.update { it.copy(selection = PickerSelection.Saving, menuEditResult = null) }
+        mutableState.update {
+            if (target == ShortcutPickTarget.AssistantAction) {
+                it.copy(selection = PickerSelection.Saving, menuEditResult = null, selectedShortcut = null)
+            } else {
+                it.copy(selection = PickerSelection.Saving, menuEditResult = null)
+            }
+        }
         viewModelScope.launch {
             try {
                 val result = withContext(dispatcher) {
@@ -429,6 +442,7 @@ class ShortcutPickerViewModel(
                 }
                 if (result == null) {
                     mutableState.update { it.copy(selection = PickerSelection.Idle) }
+                    refreshAssistantSelection()
                     refreshAccess()
                     return@launch
                 }
@@ -436,11 +450,35 @@ class ShortcutPickerViewModel(
                     if (result == MenuEditResult.Applied) it.copy(selection = PickerSelection.Complete)
                     else it.copy(selection = PickerSelection.Failed, menuEditResult = result)
                 }
+                refreshAssistantSelection()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 mutableState.update { it.copy(selection = PickerSelection.Failed) }
+                refreshAssistantSelection()
             }
+        }
+    }
+
+    private fun selectedAssistantShortcut(state: ShortcutPickerState): ShortcutAction? {
+        if (state.assistantEnabled != true || state.selection == PickerSelection.Saving) return null
+        return ShortcutAction.parse(assistantActionId)
+    }
+
+    private suspend fun refreshAssistantSelection() {
+        if (target != ShortcutPickTarget.AssistantAction) return
+        val enabled = withContext(dispatcher) {
+            try {
+                checkNotNull(assistantSelection).isEnabled()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+        mutableState.update {
+            val updated = it.copy(assistantEnabled = enabled)
+            updated.copy(selectedShortcut = selectedAssistantShortcut(updated))
         }
     }
 

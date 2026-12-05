@@ -167,6 +167,35 @@ class AssistantActionViewModelTest : PickerViewModelTestFixture() {
     }
 
     @Test
+    fun manualPackageRejectsActionIdSyntax() = runTest {
+        val primaryTarget = repository.saved.value.targetId
+        val model = model()
+        runCurrent()
+        val forbidden = listOf(
+            "special:torch",
+            "special:camera",
+            "special:vpn",
+            "special:circle_to_search",
+            "special:menu",
+            "special:notification_history",
+            "shortcut:com.example.app:home:Home",
+            "app:com.example.app",
+        )
+
+        for (id in forbidden) {
+            model.onIntent(AssistantActionIntent.ChangeManualPackage(" \t $id \t"))
+            model.onIntent(AssistantActionIntent.PickManualPackage)
+            runCurrent()
+
+            assertFalse("Unexpected completion for $id", model.state.value.selectionComplete)
+            assertTrue("Unexpected write for $id", repository.writes.isEmpty())
+            assertFalse("Unexpected enable for $id", handler.enabled)
+            assertEquals(PrefsHelper.DEFAULT_ASSISTANT_ACTION, repository.saved.value.assistantActionId)
+            assertEquals(primaryTarget, repository.saved.value.targetId)
+        }
+    }
+
+    @Test
     fun recreatedPickerRestoresSearchAndManualDraft() = runTest {
         val example = AppEntry("com.example.app", "Example")
         catalog.entries = listOf(example, AppEntry("com.other", "Other"))
