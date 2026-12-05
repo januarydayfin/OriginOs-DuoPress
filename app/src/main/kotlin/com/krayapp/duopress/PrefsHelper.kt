@@ -19,6 +19,7 @@ open class PrefsHelper {
         private const val KEY_TORCH_ON = "torch_on"
         private const val KEY_LOCKSCREEN_ENABLED = "lockscreen_enabled"
         private const val KEY_LOCKSCREEN_ACTION = "lockscreen_action"
+        private const val KEY_ASSISTANT_ACTION = "assistant_action"
         private const val KEY_VIBRATE_DURATION = "vibrate_duration_ms"
         private const val KEY_VIBRATE_PATTERN = "vibrate_pattern"
         private const val KEY_VPN_CLIENT = "vpn_client"
@@ -35,11 +36,13 @@ open class PrefsHelper {
         const val SPECIAL_CIRCLE_TO_SEARCH = "special:circle_to_search"
         const val SPECIAL_VPN = "special:vpn"
         const val SPECIAL_MENU = "special:menu"
+        const val SPECIAL_NOTIFICATION_HISTORY = "special:notification_history"
         const val APP_PREFIX = "app:"
         const val MAX_MENU_ITEMS = 16
 
         const val DEFAULT_TARGET_PACKAGE = ""
         const val DEFAULT_LOCKSCREEN_ACTION = SPECIAL_TORCH
+        const val DEFAULT_ASSISTANT_ACTION = SPECIAL_NOTIFICATION_HISTORY
         const val DEFAULT_VIBRATE_DURATION_MS = 40
 
         /**
@@ -108,6 +111,20 @@ open class PrefsHelper {
         fun setLockscreenAction(context: Context, action: String?) {
             preferences(context).edit()
                 .putString(KEY_LOCKSCREEN_ACTION, action?.legacyTrim() ?: DEFAULT_LOCKSCREEN_ACTION)
+                .apply()
+        }
+
+        /** Действие кнопки ассистента; выключенный компонент оставляет штатный AI Next Up. */
+        @JvmStatic
+        fun getAssistantAction(context: Context): String {
+            val action = preferences(context).getString(KEY_ASSISTANT_ACTION, DEFAULT_ASSISTANT_ACTION)?.legacyTrim()
+            return if (action.isNullOrEmpty()) DEFAULT_ASSISTANT_ACTION else action
+        }
+
+        @JvmStatic
+        fun setAssistantAction(context: Context, action: String?) {
+            preferences(context).edit()
+                .putString(KEY_ASSISTANT_ACTION, action?.legacyTrim() ?: DEFAULT_ASSISTANT_ACTION)
                 .apply()
         }
 

@@ -83,6 +83,7 @@
     <string name="name_vpn">Переключить VPN</string>
     <string name="name_vpn_short">VPN: %1$s</string>
     <string name="name_menu">Меню действий</string>
+    <string name="name_notification_history">История уведомлений</string>
     <string name="name_shortcuts">Ярлыки</string>
     <string name="vpn_name_generic">VPN</string>
 

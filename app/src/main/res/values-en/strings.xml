@@ -79,6 +79,7 @@
     <string name="name_vpn">Toggle VPN</string>
     <string name="name_vpn_short">VPN: %1$s</string>
     <string name="name_menu">Action menu</string>
+    <string name="name_notification_history">Notification history</string>
     <string name="name_shortcuts">Shortcuts</string>
     <string name="vpn_name_generic">VPN</string>
 

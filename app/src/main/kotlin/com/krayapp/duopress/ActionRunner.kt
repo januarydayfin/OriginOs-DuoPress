@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.MediaStore
 import com.krayapp.duopress.platform.CameraManagerTorchPlatform
 import com.krayapp.duopress.platform.ShortcutServiceClient
+import com.krayapp.duopress.platform.openNotificationHistory
 import com.krayapp.duopress.platform.TorchPlatform
 import com.krayapp.duopress.platform.TorchState
 import java.lang.reflect.InvocationTargetException
@@ -130,7 +131,12 @@ class ActionRunner private constructor() {
             return result
         }
 
-        private suspend fun runSpecial(context: Context, id: String, sourceIntent: Intent?): String = when (id) {
+        internal suspend fun runSpecial(
+            context: Context,
+            id: String,
+            sourceIntent: Intent?,
+            openHistory: () -> Boolean = { openNotificationHistory(context) },
+        ): String = when (id) {
             PrefsHelper.SPECIAL_TORCH -> toggleFlashlight(context = context, sourceIntent = sourceIntent, targetPkg = id)
             PrefsHelper.SPECIAL_CAMERA -> launchCamera(context, sourceIntent, id)
             PrefsHelper.SPECIAL_CIRCLE_TO_SEARCH -> requestCircleToSearch(context, sourceIntent, id)
@@ -155,6 +161,12 @@ class ActionRunner private constructor() {
                     PrefsHelper.saveTriggerLog(context, sourceIntent, id, fail)
                     fail
                 }
+            }
+            PrefsHelper.SPECIAL_NOTIFICATION_HISTORY -> {
+                val opened = openHistory()
+                val status = context.getString(if (opened) R.string.log_history_opened else R.string.log_history_failed)
+                PrefsHelper.saveTriggerLog(context, sourceIntent, id, status)
+                status
             }
             else -> {
                 val unknown = context.getString(R.string.log_unknown_special, id)
