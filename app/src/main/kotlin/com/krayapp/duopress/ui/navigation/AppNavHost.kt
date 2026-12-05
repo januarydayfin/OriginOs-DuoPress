@@ -107,6 +107,18 @@ class AppNavigator internal constructor(private val navController: NavHostContro
     }
 }
 
+/**
+ * Размещает корневые разделы и вложенные маршруты с общими панелями навигации.
+ *
+ * Для корневого Actions создаёт верхнюю панель с заголовком и переданными действиями;
+ * вложенные маршруты используют собственный заголовок и кнопку возврата.
+ *
+ * @param render отображает содержимое выбранного маршрута.
+ * @param modifier модификатор корневого Scaffold.
+ * @param onBack обрабатывает возврат перед стандартным извлечением маршрута из back stack.
+ * @param actionsToolbarActions действия верхней панели, показываемые только на корневом Actions.
+ * @param menuEditorActions действия верхней панели редактора меню с привязкой к его back stack entry.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavHost(

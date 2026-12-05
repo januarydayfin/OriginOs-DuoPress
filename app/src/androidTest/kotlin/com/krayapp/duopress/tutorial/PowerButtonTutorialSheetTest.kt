@@ -156,10 +156,12 @@ class PowerButtonTutorialSheetTest {
     fun tutorialTitleDoesNotOverlapTabsAtLargeFont() {
         showContent(modifier = Modifier.fillMaxWidth().height(480.dp), fontScale = 2f)
 
-        val title = compose.onNodeWithText(text(R.string.tutorial_title)).fetchSemanticsNode()
+        val title = compose.onNodeWithText(text(R.string.tutorial_title)).assertIsDisplayed().fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
         assertTrue(title.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
         assertEquals("The title must stay on one line at large font", 1, layouts.single().lineCount)
+        val firstTab = compose.onNodeWithText(text(R.string.tutorial_tab_global)).fetchSemanticsNode().boundsInRoot
+        assertTrue("The title must not overlap the tabs", title.boundsInRoot.bottom <= firstTab.top)
     }
 
     @Test
@@ -174,11 +176,18 @@ class PowerButtonTutorialSheetTest {
         }
         selectTab(R.string.tutorial_tab_chinese)
 
+        val pagerWidth = compose.onNodeWithTag("tutorial_pager").fetchSemanticsNode().boundsInRoot.width
         val image = compose.onNodeWithTag("tutorial_image_chinese_0").fetchSemanticsNode().boundsInRoot
-        val pixels = compose.onRoot().captureToImage().toPixelMap()
-        val leftEdge = pixels[image.left.toInt() + 8, image.top.toInt() + 8].toArgb()
+        val density = compose.activity.resources.displayMetrics.density
+        val expectedContentWidth = pagerWidth - 40 * density
+        assertEquals("The image must match the page content width", expectedContentWidth, image.width, 1f)
 
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        val y = image.top.toInt() + 8
+        val leftEdge = pixels[image.left.toInt() + 8, y].toArgb()
+        val rightEdge = pixels[image.right.toInt() - 8, y].toArgb()
         assertNotEquals("The screenshot must reach the left content edge", scheme.surface.toArgb(), leftEdge)
+        assertNotEquals("The screenshot must reach the right content edge", scheme.surface.toArgb(), rightEdge)
     }
 
     private fun showSheet(

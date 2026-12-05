@@ -99,7 +99,16 @@ fun PowerButtonTutorialSheet(
     }
 }
 
-/** Содержимое туториала, вынесенное отдельно от окна bottom sheet для проверки компактных размеров. */
+/**
+ * Показывает содержимое туториала отдельно от окна bottom sheet для проверки компактных размеров.
+ *
+ * Сохраняет выбранный регион и независимые позиции Global- и Chinese-пейджеров на время показа.
+ *
+ * @param onDismiss передаёт запрос на закрытие туториала.
+ * @param onOpenSettings открывает настройки смартфона для Global-инструкции.
+ * @param onOpenVivoWallet открывает vivo 钱包 либо поиск приложения для Chinese-инструкции.
+ * @param modifier модификатор корневого контейнера содержимого.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PowerButtonTutorialContent(
