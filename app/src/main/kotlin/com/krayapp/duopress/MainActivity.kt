@@ -14,10 +14,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -63,6 +66,7 @@ import com.krayapp.duopress.platform.PlatformRequest
 import com.krayapp.duopress.platform.PlatformRequestHost
 import com.krayapp.duopress.settings.SettingsScreen
 import com.krayapp.duopress.settings.SettingsViewModel
+import com.krayapp.duopress.tutorial.PowerButtonTutorialSheet
 import com.krayapp.duopress.ui.common.VendorWarningDialog
 import com.krayapp.duopress.ui.navigation.AppNavHost
 import com.krayapp.duopress.ui.navigation.AppNavigator
@@ -166,6 +170,7 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
     var showHandlerSetup by rememberSaveable {
         mutableStateOf(session.dependencies.shouldShowHandlerSetupDialog())
     }
+    var showPowerButtonTutorial by rememberSaveable { mutableStateOf(false) }
     var shizukuInstalled by remember { mutableStateOf<Boolean?>(null) }
     var shizukuAccess by remember { mutableStateOf<Boolean?>(null) }
     val activityLifecycle = LocalLifecycleOwner.current.lifecycle
@@ -187,7 +192,14 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
             }
         }
     }
-    AppNavHost(onBack = session::back, menuEditorActions = { entry ->
+    AppNavHost(onBack = session::back, actionsToolbarActions = {
+        IconButton(onClick = { showPowerButtonTutorial = true }, modifier = Modifier.size(48.dp)) {
+            Icon(
+                painterResource(R.drawable.ic_action_help),
+                contentDescription = stringResource(R.string.tutorial_open),
+            )
+        }
+    }, menuEditorActions = { entry ->
         val model = session.model<MenuEditorViewModel>(entry)
         val state by model.state.collectAsStateWithLifecycle()
         IconButton(onClick = { model.onIntent(MenuEditorIntent.Preview) },
@@ -377,6 +389,13 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
             }
         }
     })
+    if (showPowerButtonTutorial) {
+        PowerButtonTutorialSheet(
+            onDismiss = { showPowerButtonTutorial = false },
+            onOpenSettings = { host.openTutorialSettings() },
+            onOpenVivoWallet = { host.openVivoWalletTutorial() },
+        )
+    }
     if (warnAboutVendor) {
         VendorWarningDialog(onClose = { doNotShowAgain ->
             if (doNotShowAgain) session.dependencies.skipVendorWarning()

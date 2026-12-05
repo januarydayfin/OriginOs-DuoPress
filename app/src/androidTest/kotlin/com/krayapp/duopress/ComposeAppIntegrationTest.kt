@@ -31,9 +31,12 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.test.core.app.ActivityScenario
@@ -117,6 +120,39 @@ class ComposeAppIntegrationTest {
         compose.onNode(text(R.string.header_subtitle)).assertDoesNotExist()
         compose.onNode(text(R.string.card_action_hint)).assertDoesNotExist()
         compose.onNode(text(R.string.switch_vibrate)).assertDoesNotExist()
+    }
+
+    @Test
+    fun tutorialOpensFromActionsAndCloses() {
+        launch()
+
+        compose.onNode(hasContentDescription(context.getString(R.string.tutorial_open))).performClick()
+        compose.onNode(heading(R.string.tutorial_title)).assertIsDisplayed()
+        compose.onNode(text(R.string.tutorial_global_step_1)).assertIsDisplayed()
+        compose.onNode(hasContentDescription(context.getString(R.string.btn_close))).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(heading(R.string.tutorial_title)).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNode(heading(R.string.nav_actions)).assertIsDisplayed()
+    }
+
+    @Test
+    fun reopenedTutorialStartsFromGlobalFirstPage() {
+        launch()
+
+        compose.onNode(hasContentDescription(context.getString(R.string.tutorial_open))).performClick()
+        compose.onNodeWithTag("tutorial_pager").performTouchInput { swipeLeft() }
+        compose.onNode(text(R.string.tutorial_global_step_2)).assertIsDisplayed()
+        compose.onNode(text(R.string.tutorial_tab_chinese)).performClick()
+        compose.onNode(text(R.string.tutorial_chinese_step_1)).assertIsDisplayed()
+        compose.onNode(hasContentDescription(context.getString(R.string.btn_close))).performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(heading(R.string.tutorial_title)).fetchSemanticsNodes().isEmpty()
+        }
+
+        compose.onNode(hasContentDescription(context.getString(R.string.tutorial_open))).performClick()
+        compose.onNode(text(R.string.tutorial_global_step_1)).assertIsDisplayed()
+        compose.onNode(text(R.string.tutorial_tab_global)).assertIsSelected()
     }
 
     /** Проверяет карточку основного действия при отсутствии записи в настройках. */
