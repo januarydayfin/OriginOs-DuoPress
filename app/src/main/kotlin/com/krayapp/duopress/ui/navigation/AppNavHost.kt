@@ -69,6 +69,7 @@ class AppNavigator internal constructor(private val navController: NavHostContro
 
     internal fun actionsEntry(): NavBackStackEntry = navController.getBackStackEntry<AppRoute.Actions>()
     internal fun actionPickerEntry(): NavBackStackEntry = navController.getBackStackEntry<AppRoute.ActionPicker>()
+    internal fun assistantActionPickerEntry(): NavBackStackEntry = navController.getBackStackEntry<AppRoute.AssistantActionPicker>()
     internal fun menuEditorEntry(): NavBackStackEntry = navController.getBackStackEntry<AppRoute.MenuEditor>()
 
     internal fun completeMenuAddition(entry: NavBackStackEntry, claim: (Boolean) -> Boolean,
@@ -97,7 +98,10 @@ class AppNavigator internal constructor(private val navController: NavHostContro
         if (!isResumed(entry) || !claim(true)) return
         onExit(entry)
         navController.previousBackStackEntry
-            ?.takeIf { it.destination.hasRoute<AppRoute.ActionPicker>() }
+            ?.takeIf {
+                it.destination.hasRoute<AppRoute.ActionPicker>() ||
+                    it.destination.hasRoute<AppRoute.AssistantActionPicker>()
+            }
             ?.let(onExit)
         navController.popBackStack<AppRoute.Actions>(inclusive = false)
     }
@@ -193,6 +197,9 @@ fun AppNavHost(
             composable<AppRoute.Settings> { renderDestination(AppRoute.Settings, it, navigator) }
             composable<AppRoute.Diagnostics> { renderDestination(AppRoute.Diagnostics, it, navigator) }
             composable<AppRoute.ActionPicker> { renderDestination(AppRoute.ActionPicker, it, navigator) }
+            composable<AppRoute.AssistantActionPicker> { renderDestination(AppRoute.AssistantActionPicker, it, navigator) }
+            composable<AppRoute.AssistantAppPicker> { renderDestination(AppRoute.AssistantAppPicker, it, navigator) }
+            composable<AppRoute.AssistantShortcutPicker> { renderDestination(AppRoute.AssistantShortcutPicker, it, navigator) }
             composable<AppRoute.DoublePressAppPicker> { renderDestination(AppRoute.DoublePressAppPicker, it, navigator) }
             composable<AppRoute.ShortcutPicker> { renderDestination(AppRoute.ShortcutPicker, it, navigator) }
             composable<AppRoute.MenuShortcutPicker> { renderDestination(AppRoute.MenuShortcutPicker, it, navigator) }
@@ -245,6 +252,9 @@ private val rootSections = listOf(
 
 private val nestedTitles = mapOf(
     AppRoute.ActionPicker to R.string.picker_title_main,
+    AppRoute.AssistantActionPicker to R.string.ai_next_up,
+    AppRoute.AssistantAppPicker to R.string.picker_section_apps,
+    AppRoute.AssistantShortcutPicker to R.string.shortcut_picker_title,
     AppRoute.DoublePressAppPicker to R.string.picker_section_apps,
     AppRoute.ShortcutPicker to R.string.shortcut_picker_title,
     AppRoute.MenuShortcutPicker to R.string.shortcut_picker_title,

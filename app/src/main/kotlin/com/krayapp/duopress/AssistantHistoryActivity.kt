@@ -1,20 +1,21 @@
 package com.krayapp.duopress
 
-import android.app.Activity
 import android.os.Bundle
-import com.krayapp.duopress.platform.openNotificationHistory
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 /** Точка входа для кнопки ассистента в шторке, не связанная с двойным нажатием. */
-class AssistantHistoryActivity : Activity() {
+class AssistantHistoryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val opened = openNotificationHistory(this)
-        PrefsHelper.saveTriggerLog(
-            this,
-            intent,
-            "android.settings.NOTIFICATION_HISTORY",
-            getString(if (opened) R.string.log_history_opened else R.string.log_history_failed),
-        )
-        finish()
+        lifecycleScope.launch {
+            ActionRunner.runAction(
+                this@AssistantHistoryActivity,
+                PrefsHelper.getAssistantAction(this@AssistantHistoryActivity),
+                intent,
+            )
+            finish()
+        }
     }
 }

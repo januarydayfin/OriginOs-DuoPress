@@ -35,6 +35,10 @@ import com.krayapp.duopress.actions.ActionsIntent
 import com.krayapp.duopress.actions.ActionsScreen
 import com.krayapp.duopress.actions.ActionsViewModel
 import com.krayapp.duopress.actions.LockscreenScreen
+import com.krayapp.duopress.assistant.AssistantActionIntent
+import com.krayapp.duopress.assistant.AssistantActionScreen
+import com.krayapp.duopress.assistant.AssistantActionViewModel
+import com.krayapp.duopress.assistant.AssistantAppPickerScreen
 import com.krayapp.duopress.diagnostics.DiagnosticsScreen
 import com.krayapp.duopress.diagnostics.DiagnosticsViewModel
 import com.krayapp.duopress.menu.MenuEditorIntent
@@ -98,13 +102,22 @@ class MainActivity : ComponentActivity() {
 private class LauncherSession(val dependencies: AppDependencies) : ViewModel() {
     val requests = PendingPlatformRequests(viewModelScope, dependencies.shortcutControl)
 
-    inline fun <reified T : ViewModel> model(entry: NavBackStackEntry): T =
-        ViewModelProvider(entry, if (entry.destination.hasRoute<AppRoute.MenuShortcutPicker>())
-            dependencies.menuShortcutModels else dependencies.routeModels)[T::class.java]
+    inline fun <reified T : ViewModel> model(entry: NavBackStackEntry): T {
+        val factory = when {
+            entry.destination.hasRoute<AppRoute.MenuShortcutPicker>() -> dependencies.menuShortcutModels
+            entry.destination.hasRoute<AppRoute.AssistantShortcutPicker>() -> dependencies.assistantShortcutModels
+            else -> dependencies.routeModels
+        }
+        return ViewModelProvider(entry, factory)[T::class.java]
+    }
 
     fun back(entry: NavBackStackEntry, parent: NavBackStackEntry): Boolean {
         if (entry.destination.hasRoute<AppRoute.DoublePressAppPicker>()) {
             val selection = model<ActionPickerViewModel>(parent).state.value.selection
+            if (selection == PickerSelection.Saving || selection == PickerSelection.Complete) return true
+        }
+        if (entry.destination.hasRoute<AppRoute.AssistantAppPicker>()) {
+            val selection = model<AssistantActionViewModel>(parent).state.value.selection
             if (selection == PickerSelection.Saving || selection == PickerSelection.Complete) return true
         }
         if (entry.destination.hasRoute<AppRoute.MenuAppPicker>()) {
@@ -112,7 +125,9 @@ private class LauncherSession(val dependencies: AppDependencies) : ViewModel() {
             if (editor.state.value.saving) return true
             if (editor.state.value.picker == MenuPicker.Apps) editor.onIntent(MenuEditorIntent.BackFromPicker)
         }
-        if (entry.destination.hasRoute<AppRoute.MenuShortcutPicker>()) {
+        if (entry.destination.hasRoute<AppRoute.MenuShortcutPicker>() ||
+            entry.destination.hasRoute<AppRoute.AssistantShortcutPicker>()
+        ) {
             val selection = model<ShortcutPickerViewModel>(entry).state.value.selection
             if (selection == PickerSelection.Saving || selection == PickerSelection.Complete) return true
         }
@@ -133,7 +148,10 @@ private class LauncherSession(val dependencies: AppDependencies) : ViewModel() {
         when {
             entry.destination.hasRoute<AppRoute.ActionPicker>() ->
                 model<ActionPickerViewModel>(entry).onIntent(ActionPickerIntent.Exit)
-            entry.destination.hasRoute<AppRoute.ShortcutPicker>() || entry.destination.hasRoute<AppRoute.MenuShortcutPicker>() ->
+            entry.destination.hasRoute<AppRoute.AssistantActionPicker>() ->
+                model<AssistantActionViewModel>(entry).onIntent(AssistantActionIntent.Exit)
+            entry.destination.hasRoute<AppRoute.ShortcutPicker>() || entry.destination.hasRoute<AppRoute.MenuShortcutPicker>() ||
+                entry.destination.hasRoute<AppRoute.AssistantShortcutPicker>() ->
                 model<ShortcutPickerViewModel>(entry).onIntent(ShortcutPickerIntent.Exit)
         }
     }
@@ -192,6 +210,36 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
                     })
                 } else {
                     LockscreenScreen(state, model::onIntent)
+                }
+            }
+            AppRoute.AssistantActionPicker, AppRoute.AssistantAppPicker -> {
+                val pickerEntry = remember(entry) {
+                    if (route == AppRoute.AssistantActionPicker) entry else navigator.assistantActionPickerEntry()
+                }
+                val model = session.model<AssistantActionViewModel>(pickerEntry)
+                val isActive = { navigator.isResumed(entry) }
+                CompleteSelection(
+                    entry, navigator, model.state, { it.selectionComplete }, model::claimSelectionCompletion, session::exit,
+                )
+                if (route == AppRoute.AssistantActionPicker) {
+                    val openPicker: (AppRoute) -> Unit = { destination ->
+                        val selection = model.state.value.selection
+                        if (isActive() &&
+                            selection != PickerSelection.Saving && selection != PickerSelection.Complete
+                        ) {
+                            navigator.open(destination)
+                        }
+                    }
+                    AssistantActionScreen(
+                        model,
+                        onOpenApps = { openPicker(AppRoute.AssistantAppPicker) },
+                        onOpenShortcuts = { if (shizukuInstalled == true) openPicker(AppRoute.AssistantShortcutPicker) },
+                        shizukuInstalled = shizukuInstalled,
+                        onOpenShizukuStore = host::openShizukuListing,
+                        isActive = isActive,
+                    )
+                } else {
+                    AssistantAppPickerScreen(model, isActive = isActive)
                 }
             }
             AppRoute.Settings -> {
@@ -293,7 +341,7 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
                     DoublePressAppPickerScreen(model, isActive = isActive)
                 }
             }
-            AppRoute.ShortcutPicker, AppRoute.MenuShortcutPicker -> {
+            AppRoute.ShortcutPicker, AppRoute.MenuShortcutPicker, AppRoute.AssistantShortcutPicker -> {
                 val model = session.model<ShortcutPickerViewModel>(entry)
                 CompleteSelection(
                     entry, navigator, model.state, { it.selectionComplete }, model::claimSelectionCompletion, session::exit,

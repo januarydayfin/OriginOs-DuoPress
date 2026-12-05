@@ -39,9 +39,8 @@ data class ActionsState(
     val handler: HandlerRouting = HandlerRouting(),
     val platformRequest: PlatformRequest? = null,
     val platformLaunchFailed: Boolean = false,
-    val assistantHistoryEnabled: Boolean? = null,
-    val assistantHistoryToggleFailed: Boolean = false,
-    internal val assistantToggleBusy: Boolean = false,
+    val assistantEnabled: Boolean? = null,
+    val assistantActionLabel: String? = null,
     internal val inFlightRequestId: Long? = null,
     internal val handlerRefreshing: Boolean = false,
 ) {
@@ -50,7 +49,6 @@ data class ActionsState(
 
 sealed interface ActionsIntent {
     data object RefreshHandler : ActionsIntent
-    data object ToggleAssistantHistory : ActionsIntent
     /** Открывает системный выбор для маршрута, рядом с которым пользователь нажал кнопку. */
     data class ResolveHandler(val route: SwipeRoute) : ActionsIntent
     data class OpenHandlerDetails(val packageName: String) : ActionsIntent
@@ -77,15 +75,20 @@ class ActionsViewModel(
     val state = mutableState.asStateFlow()
     private val settingsWrites = Mutex()
     private var handlerRefresh: Job? = null
-    private var assistantHistoryGeneration = 0L
 
     init {
         viewModelScope.launch(dispatcher) {
             repository.observe().collect { settings ->
                 val targetLabel = labelResolver.resolve(settings.targetId, settings.vpnClient)
                 val lockscreenLabel = labelResolver.resolve(settings.lockscreenActionId, settings.vpnClient)
+                val assistantActionLabel = labelResolver.resolve(settings.assistantActionId, settings.vpnClient)
                 mutableState.update {
-                    it.copy(settings = settings, targetLabel = targetLabel, lockscreenLabel = lockscreenLabel)
+                    it.copy(
+                        settings = settings,
+                        targetLabel = targetLabel,
+                        lockscreenLabel = lockscreenLabel,
+                        assistantActionLabel = assistantActionLabel,
+                    )
                 }
             }
         }
@@ -96,7 +99,6 @@ class ActionsViewModel(
     fun onIntent(intent: ActionsIntent) {
         when (intent) {
             ActionsIntent.RefreshHandler -> refreshHandler()
-            ActionsIntent.ToggleAssistantHistory -> toggleAssistantHistory()
             is ActionsIntent.ResolveHandler -> requestPlatformCommand(PlatformCommand.ResolveHandler(intent.route))
             is ActionsIntent.OpenHandlerDetails ->
                 requestPlatformCommand(PlatformCommand.OpenAppDetails(intent.packageName))
@@ -151,7 +153,6 @@ class ActionsViewModel(
 
     private fun startHandlerProbe() {
         handlerRefresh?.cancel()
-        val assistantGeneration = assistantHistoryGeneration
         handlerRefresh = viewModelScope.launch {
             val handler = withContext(dispatcher) { handlerProbe.inspect() }
             val enabled = try {
@@ -162,51 +163,7 @@ class ActionsViewModel(
                 null
             }
             mutableState.update {
-                if (assistantGeneration != assistantHistoryGeneration || it.assistantToggleBusy) {
-                    it.copy(handler = handler, handlerRefreshing = false)
-                } else {
-                    it.copy(
-                        handler = handler,
-                        handlerRefreshing = false,
-                        assistantHistoryEnabled = enabled,
-                        assistantHistoryToggleFailed = enabled == null,
-                    )
-                }
-            }
-        }
-    }
-
-    private fun toggleAssistantHistory() {
-        val current = state.value
-        if (current.assistantHistoryEnabled == null || current.assistantToggleBusy) return
-        assistantHistoryGeneration++
-        mutableState.update { it.copy(assistantToggleBusy = true, assistantHistoryToggleFailed = false) }
-        viewModelScope.launch {
-            val (enabled, failed) = withContext(dispatcher) {
-                try {
-                    val requested = !assistantHistoryControl.isEnabled()
-                    val actual = assistantHistoryControl.setEnabled(requested)
-                    actual to (actual != requested)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    val actual = try {
-                        assistantHistoryControl.isEnabled()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        null
-                    }
-                    actual to true
-                }
-            }
-            assistantHistoryGeneration++
-            mutableState.update {
-                it.copy(
-                    assistantHistoryEnabled = enabled,
-                    assistantHistoryToggleFailed = failed,
-                    assistantToggleBusy = false,
-                )
+                it.copy(handler = handler, handlerRefreshing = false, assistantEnabled = enabled)
             }
         }
     }

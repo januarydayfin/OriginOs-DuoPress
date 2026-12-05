@@ -3,12 +3,14 @@ package com.krayapp.duopress.picker
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.krayapp.duopress.ShizukuShortcuts.Status
+import com.krayapp.duopress.assistant.AssistantActionSelection
 import com.krayapp.duopress.data.SettingsRepository
 import com.krayapp.duopress.menu.MenuEdit
 import com.krayapp.duopress.menu.MenuEditResult
 import com.krayapp.duopress.menu.applyMenuEdit
 import com.krayapp.duopress.platform.AppEntry
 import com.krayapp.duopress.platform.AppScope
+import com.krayapp.duopress.platform.FakeAssistantHistoryControl
 import com.krayapp.duopress.platform.PlatformCommand
 import com.krayapp.duopress.platform.ShortcutEntry
 import com.krayapp.duopress.platform.ShortcutGateway
@@ -401,6 +403,124 @@ class ShortcutPickerViewModelTest : PickerViewModelTestFixture() {
     }
 
     @Test
+    fun assistantShortcutIsNotSelectedWhileHandlerDisabled() = runTest {
+        repository.saved.value = repository.saved.value.copy(
+            assistantActionId = "shortcut:com.example.app:send%2B%25%3Afast:Pay+%2B%25%3A+now",
+        )
+        val model = assistantModel(FakeAssistantHistoryControl())
+
+        runCurrent()
+
+        assertNull(model.state.value.selectedShortcut)
+    }
+
+    @Test
+    fun assistantShortcutClearsSelectionDuringSaving() = runTest {
+        val canonical = "shortcut:com.example.app:send%2B%25%3Afast:Pay+%2B%25%3A+now"
+        repository.saved.value = repository.saved.value.copy(assistantActionId = canonical)
+        val handler = FakeAssistantHistoryControl().apply { enabled = true }
+        catalog.entries = listOf(AppEntry(packageName, "Example"))
+        gateway.enqueue().complete(listOf(shortcut))
+        val model = assistantModel(handler)
+        runCurrent()
+        model.onIntent(ShortcutPickerIntent.ToggleApp(packageName))
+        runCurrent()
+        assertNotNull(model.state.value.selectedShortcut)
+
+        model.onIntent(ShortcutPickerIntent.PickShortcut(packageName, shortcut.id, ""))
+
+        assertEquals(PickerSelection.Saving, model.state.value.selection)
+        assertNull(model.state.value.selectedShortcut)
+        runCurrent()
+        assertTrue(model.state.value.selectionComplete)
+        assertNotNull(model.state.value.selectedShortcut)
+    }
+
+    @Test
+    fun assistantShortcutUsesOwnSettingAndEnablesHandler() = runTest {
+        catalog.entries = listOf(AppEntry(packageName, "Example"))
+        gateway.enqueue().complete(listOf(shortcut))
+        val handler = FakeAssistantHistoryControl()
+        val model = assistantModel(handler)
+        runCurrent()
+        model.onIntent(ShortcutPickerIntent.ToggleApp(packageName))
+        runCurrent()
+
+        model.onIntent(ShortcutPickerIntent.PickShortcut(packageName, shortcut.id, ""))
+        runCurrent()
+
+        assertEquals(
+            "shortcut:com.example.app:send%2B%25%3Afast:Pay+%2B%25%3A+now",
+            repository.saved.value.assistantActionId,
+        )
+        assertTrue(handler.enabled)
+        assertTrue(model.state.value.selectionComplete)
+    }
+
+    @Test
+    fun assistantShortcutDoesNotChangePrimaryOrMenu() = runTest {
+        val primary = repository.saved.value.targetId
+        val menu = listOf("special:torch", "special:camera")
+        repository.saved.value = repository.saved.value.copy(menuItems = menu)
+        catalog.entries = listOf(AppEntry(packageName, "Example"))
+        gateway.enqueue().complete(listOf(shortcut))
+        val model = assistantModel(FakeAssistantHistoryControl())
+        runCurrent()
+        model.onIntent(ShortcutPickerIntent.ToggleApp(packageName))
+        runCurrent()
+
+        model.onIntent(ShortcutPickerIntent.PickShortcut(packageName, shortcut.id, ""))
+        runCurrent()
+
+        assertEquals(primary, repository.saved.value.targetId)
+        assertEquals(menu, repository.saved.value.menuItems)
+    }
+
+    @Test
+    fun assistantShortcutRequiresCurrentAccess() = runTest {
+        catalog.entries = listOf(AppEntry(packageName, "Example"))
+        gateway.enqueue().complete(listOf(shortcut))
+        val handler = FakeAssistantHistoryControl()
+        val model = assistantModel(handler)
+        runCurrent()
+        model.onIntent(ShortcutPickerIntent.ToggleApp(packageName))
+        runCurrent()
+        gateway.currentStatus = Status.UNAVAILABLE
+
+        model.onIntent(ShortcutPickerIntent.PickShortcut(packageName, shortcut.id, ""))
+        runCurrent()
+
+        assertEquals(ShortcutAccess.Unavailable, model.state.value.access)
+        assertEquals(PickerSelection.Idle, model.state.value.selection)
+        assertFalse(model.state.value.selectionComplete)
+        assertFalse(handler.enabled)
+        assertTrue(repository.writes.isEmpty())
+    }
+
+    @Test
+    fun assistantShortcutEnableFailureDoesNotComplete() = runTest {
+        catalog.entries = listOf(AppEntry(packageName, "Example"))
+        gateway.enqueue().complete(listOf(shortcut))
+        val handler = FakeAssistantHistoryControl().apply { ignoreToggle = true }
+        val model = assistantModel(handler)
+        runCurrent()
+        model.onIntent(ShortcutPickerIntent.ToggleApp(packageName))
+        runCurrent()
+
+        model.onIntent(ShortcutPickerIntent.PickShortcut(packageName, shortcut.id, ""))
+        runCurrent()
+
+        assertEquals(PickerSelection.Failed, model.state.value.selection)
+        assertFalse(model.state.value.selectionComplete)
+        assertFalse(handler.enabled)
+        assertNull(model.state.value.selectedShortcut)
+        assertEquals(
+            "shortcut:com.example.app:send%2B%25%3Afast:Pay+%2B%25%3A+now",
+            repository.saved.value.assistantActionId,
+        )
+    }
+
+    @Test
     fun selectionCompletionCanOnlyBeClaimedOnce() = runTest {
         val model = completedSelection()
         assertTrue(model.claimSelectionCompletion(isActiveEntry = true))
@@ -435,6 +555,18 @@ class ShortcutPickerViewModelTest : PickerViewModelTestFixture() {
         assertTrue(model.state.value.selectionComplete)
         return model
     }
+
+    private fun assistantModel(handler: FakeAssistantHistoryControl) = track(
+        ShortcutPickerViewModel(
+            repository,
+            catalog,
+            gateway,
+            SavedStateHandle(),
+            dispatcher,
+            ShortcutPickTarget.AssistantAction,
+            AssistantActionSelection(repository, handler),
+        ),
+    )
 
     private fun visibleShortcuts(model: ShortcutPickerViewModel) =
         (model.state.value.visibleApps.singleOrNull()?.children as? ShortcutLoad.Loaded)?.entries.orEmpty()

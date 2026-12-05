@@ -213,7 +213,7 @@ private fun ActionPickerContent(
 }
 
 @Composable
-private fun PickerTileRow(content: @Composable RowScope.() -> Unit) {
+internal fun PickerTileRow(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

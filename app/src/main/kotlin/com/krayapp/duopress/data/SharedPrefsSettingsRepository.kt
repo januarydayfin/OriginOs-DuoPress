@@ -56,6 +56,7 @@ class SharedPrefsSettingsRepository(
             vpnClient = PrefsHelper.getVpnClient(appContext),
             menuItems = Collections.unmodifiableList(List(menu.length()) { menu.optString(it) }),
             triggerLog = PrefsHelper.getLastTriggerLog(appContext).orEmpty(),
+            assistantActionId = PrefsHelper.getAssistantAction(appContext),
         )
     }
 
@@ -64,6 +65,7 @@ class SharedPrefsSettingsRepository(
             is SettingsChange.Target -> PrefsHelper.setTargetPackage(appContext, change.id)
             is SettingsChange.LockscreenEnabled -> PrefsHelper.setLockscreenEnabled(appContext, change.enabled)
             is SettingsChange.LockscreenAction -> PrefsHelper.setLockscreenAction(appContext, change.id)
+            is SettingsChange.AssistantAction -> PrefsHelper.setAssistantAction(appContext, change.id)
             is SettingsChange.VibrationEnabled -> PrefsHelper.setVibrateEnabled(appContext, change.enabled)
             is SettingsChange.VibrationDuration -> PrefsHelper.setVibrateDurationMs(appContext, change.ms)
             is SettingsChange.VibrationPattern -> PrefsHelper.setVibratePattern(appContext, change.pattern)

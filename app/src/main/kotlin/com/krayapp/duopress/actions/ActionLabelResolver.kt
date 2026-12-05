@@ -28,6 +28,7 @@ class LegacyActionLabelResolver(context: Context) : ActionLabelResolver {
             resources.getString(R.string.name_vpn_short, name)
         }
         id == PrefsHelper.SPECIAL_MENU -> resources.getString(R.string.name_menu)
+        id == PrefsHelper.SPECIAL_NOTIFICATION_HISTORY -> resources.getString(R.string.name_notification_history)
         ShortcutAction.isAction(id) -> shortcutLabel(id)
         else -> appLabel(PrefsHelper.appPackageOf(id) ?: id) ?: id
     }

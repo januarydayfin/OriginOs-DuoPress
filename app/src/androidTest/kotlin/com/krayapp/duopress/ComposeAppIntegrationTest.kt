@@ -29,6 +29,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -39,6 +40,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.krayapp.duopress.platform.AndroidShortcutGateway
+import com.krayapp.duopress.platform.AssistantHistoryControl
 import com.krayapp.duopress.platform.HandlerProbe
 import com.krayapp.duopress.platform.HandlerRouting
 import com.krayapp.duopress.platform.HandlerSnapshot
@@ -77,11 +79,15 @@ class ComposeAppIntegrationTest {
     private val prefs = context.getSharedPreferences("vivo_swipe_stub_prefs", Context.MODE_PRIVATE)
     private lateinit var scenario: ActivityScenario<MainActivity>
     private var originalTarget: String? = null
+    private var originalAssistantAction: String? = null
+    private lateinit var assistant: FakeAssistantControl
 
     @Before
     fun saveDebugTarget() {
         assertEquals("com.krayapp.duopress.debug", context.packageName)
         originalTarget = prefs.getString("target_package", null)
+        originalAssistantAction = prefs.getString("assistant_action", null)
+        assistant = FakeAssistantControl()
     }
 
     @After
@@ -91,6 +97,8 @@ class ComposeAppIntegrationTest {
         val edit = prefs.edit()
         if (originalTarget == null) edit.remove("target_package")
         else edit.putString("target_package", originalTarget)
+        if (originalAssistantAction == null) edit.remove("assistant_action")
+        else edit.putString("assistant_action", originalAssistantAction)
         assertTrue(edit.commit())
     }
 
@@ -190,6 +198,139 @@ class ComposeAppIntegrationTest {
         assertActions()
         compose.onNode(heading(R.string.picker_section_apps)).assertDoesNotExist()
         compose.onNode(heading(R.string.picker_title_main)).assertDoesNotExist()
+    }
+
+    @Test
+    fun assistantDefaultsToAiNextUpAndExplainsShadeButton() {
+        assertTrue(prefs.edit().remove("assistant_action").commit())
+        launch()
+        openAssistantPicker()
+
+        compose.onNode(text(R.string.assistant_picker_hint)).assertIsDisplayed()
+        val systemTile = text(R.string.ai_next_up) and hasClickAction()
+        compose.onNode(hasScrollAction()).performScrollToNode(systemTile)
+        compose.onNode(systemTile).assertIsSelected()
+        assertTrue(!prefs.contains("assistant_action"))
+        assertTrue(!assistant.enabled)
+    }
+
+    @Test
+    fun assistantHistorySelectionEnablesHandlerAndReturns() {
+        assertTrue(prefs.edit().remove("assistant_action").commit())
+        launch()
+        openAssistantPicker()
+        val history = text(R.string.name_notification_history) and hasClickAction()
+        compose.onNode(hasScrollAction()).performScrollToNode(history)
+
+        compose.onNode(history).performClick()
+
+        assertActions()
+        compose.waitUntil(5_000) {
+            assistant.enabled && prefs.getString("assistant_action", null) == "special:notification_history"
+        }
+        val card = text(R.string.ai_next_up) and text(R.string.name_notification_history) and hasClickAction()
+        compose.onNode(card).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun assistantAiNextUpDisablesWithoutClearingAction() {
+        assistant.enabled = true
+        assertTrue(prefs.edit().putString("assistant_action", "special:menu").commit())
+        launch()
+        openAssistantPicker()
+        val systemTile = text(R.string.ai_next_up) and hasClickAction()
+        compose.onNode(hasScrollAction()).performScrollToNode(systemTile)
+
+        compose.onNode(systemTile).performClick()
+
+        assertActions()
+        compose.waitUntil(5_000) { !assistant.enabled }
+        assertEquals("special:menu", prefs.getString("assistant_action", null))
+        val card = text(R.string.ai_next_up) and hasClickAction()
+        compose.onNode(card).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun assistantAppPickerRestoresSearchAndParent() {
+        val pkg = "com.android.settings"
+        assertTrue(prefs.edit().remove("assistant_action").commit())
+        launch()
+        openAssistantPicker()
+        val row = searchAssistantApp(pkg)
+
+        scenario.recreate()
+
+        compose.onNode(heading(R.string.picker_section_apps)).assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasText(pkg)).assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        clickBack()
+        compose.onNode(heading(R.string.ai_next_up)).assertIsDisplayed()
+        assertTrue(!prefs.contains("assistant_action"))
+        assertTrue(!assistant.enabled)
+    }
+
+    @Test
+    fun assistantAppSelectionReturnsToActionsOnce() {
+        val pkg = "com.android.settings"
+        assertTrue(prefs.edit().remove("assistant_action").commit())
+        launch()
+        openAssistantPicker()
+        val row = searchAssistantApp(pkg)
+        val pick = checkNotNull(compose.onNode(row).fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        val back = checkNotNull(
+            compose.onNode(hasContentDescription(context.getString(R.string.btn_back)))
+                .fetchSemanticsNode().config[SemanticsActions.OnClick].action,
+        )
+
+        compose.runOnIdle { pick(); pick(); back() }
+
+        compose.waitUntil(5_000) { assistant.enabled && prefs.getString("assistant_action", null) == pkg }
+        assertActions()
+        compose.onNode(heading(R.string.picker_section_apps)).assertDoesNotExist()
+        compose.onNode(heading(R.string.ai_next_up)).assertDoesNotExist()
+    }
+
+    @Test
+    fun assistantShortcutIsNotSelectedWhileDisabledOrEnableFails() {
+        val owner = "com.android.settings"
+        val label = "Assistant shortcut"
+        val gateway = object : ShortcutGateway {
+            override fun status() = ShizukuShortcuts.Status.OK
+            override fun canRequestPermission() = false
+            override suspend fun shortcuts(packageName: String) =
+                listOf(ShortcutEntry(packageName, "home", label, ShortcutKind.Dynamic, 0))
+        }
+        MainActivity.dependenciesOverride = {
+            AppDependencies(
+                it,
+                shortcuts = gateway,
+                shortcutControl = FakeShizuku(),
+                isSupportedDevice = { true },
+                shizukuInstalled = { true },
+                assistantHistoryControl = assistant,
+            )
+        }
+        assistant.ignoreToggle = true
+        assertTrue(prefs.edit().putString("assistant_action", "shortcut:$owner:home:Assistant+shortcut").commit())
+        launch()
+        openAssistantPicker()
+        val shortcuts = text(R.string.name_shortcuts) and hasClickAction()
+        compose.onNode(hasScrollAction()).performScrollToNode(shortcuts)
+        compose.onNode(shortcuts).performClick()
+        compose.onNode(heading(R.string.shortcut_picker_title)).assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and text(R.string.shortcut_picker_search_hint)).performTextInput(owner)
+        val ownerRow = hasText(owner) and hasSetTextAction().not()
+        compose.waitUntil(5_000) { compose.onAllNodes(ownerRow).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(ownerRow).performClick()
+        val row = hasText(label) and hasSetTextAction().not()
+        compose.waitUntil(5_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNode(row and isSelected()).assertDoesNotExist()
+        compose.onNode(row).performClick()
+
+        compose.onNode(heading(R.string.shortcut_picker_title)).assertIsDisplayed()
+        compose.onNode(row and isSelected()).assertDoesNotExist()
+        assertTrue(!assistant.enabled)
     }
 
     @Test
@@ -1093,7 +1234,12 @@ class ComposeAppIntegrationTest {
     private fun launch() {
         if (MainActivity.dependenciesOverride == null) {
             MainActivity.dependenciesOverride = {
-                AppDependencies(it, isSupportedDevice = { true }, shizukuInstalled = { true })
+                AppDependencies(
+                    it,
+                    isSupportedDevice = { true },
+                    shizukuInstalled = { true },
+                    assistantHistoryControl = assistant,
+                )
             }
         }
         scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -1104,6 +1250,12 @@ class ComposeAppIntegrationTest {
         compose.onNode(heading(R.string.picker_title_main)).assertIsDisplayed()
     }
 
+    private fun openAssistantPicker() {
+        val card = text(R.string.ai_next_up) and hasClickAction()
+        compose.onNode(card).performScrollTo().performClick()
+        compose.onNode(heading(R.string.ai_next_up)).assertIsDisplayed()
+    }
+
     private fun openMenuEditor() {
         val menuCard = text(R.string.card_menu_title) and text(R.string.actions_double_press).not()
         compose.onNode(menuCard).performScrollTo().performClick()
@@ -1111,6 +1263,17 @@ class ComposeAppIntegrationTest {
 
     private fun searchDoublePressApp(packageName: String): SemanticsMatcher {
         compose.onNode(text(R.string.picker_section_apps) and hasClickAction()).performClick()
+        compose.onNode(heading(R.string.picker_section_apps)).assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and text(R.string.picker_search_hint)).performTextInput(packageName)
+        val row = hasText(packageName) and hasSetTextAction().not()
+        compose.waitUntil(5_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        return row
+    }
+
+    private fun searchAssistantApp(packageName: String): SemanticsMatcher {
+        val apps = text(R.string.picker_section_apps) and hasClickAction()
+        compose.onNode(hasScrollAction()).performScrollToNode(apps)
+        compose.onNode(apps).performClick()
         compose.onNode(heading(R.string.picker_section_apps)).assertIsDisplayed()
         compose.onNode(hasSetTextAction() and text(R.string.picker_search_hint)).performTextInput(packageName)
         val row = hasText(packageName) and hasSetTextAction().not()
@@ -1146,6 +1309,18 @@ class ComposeAppIntegrationTest {
 
     private fun heading(@StringRes label: Int) =
         text(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+}
+
+private class FakeAssistantControl : AssistantHistoryControl {
+    @Volatile var enabled = false
+    var ignoreToggle = false
+
+    override fun isEnabled(): Boolean = enabled
+
+    override fun setEnabled(enabled: Boolean): Boolean {
+        if (!ignoreToggle) this.enabled = enabled
+        return this.enabled
+    }
 }
 
 private class TestHandlerProbe(@Volatile var status: HandlerStatus) : HandlerProbe {

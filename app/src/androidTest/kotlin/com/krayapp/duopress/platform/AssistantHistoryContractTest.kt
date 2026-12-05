@@ -3,8 +3,12 @@ package com.krayapp.duopress.platform
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.krayapp.duopress.AssistantHistoryActivity
+import com.krayapp.duopress.PrefsHelper
+import com.krayapp.duopress.R
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +39,38 @@ class AssistantHistoryContractTest {
             assertTrue(resolvesOwn("vivo.intent.action.NFC_BUS_SWINGSPLASH"))
             assertTrue(resolvesOwn("vivo.intent.action.NFC_BASEAPP_SWIPE_ACTIVITY"))
         } finally {
+            pm.setComponentEnabledSetting(component, original, PackageManager.DONT_KILL_APP)
+        }
+    }
+
+    @Test
+    fun assistantActivityRunsSavedSpecialAction() {
+        val original = pm.getComponentEnabledSetting(component)
+        val prefs = PrefsHelper.preferences(app)
+        val previousAction = prefs.getString("assistant_action", null)
+        val previousLog = prefs.getString("last_trigger_log", null)
+        val actionId = "special:missing_assistant_action"
+        try {
+            assertTrue(AndroidAssistantHistoryControl(app).setEnabled(true))
+            assertTrue(
+                prefs.edit()
+                    .putString("assistant_action", actionId)
+                    .putString("last_trigger_log", "")
+                    .commit(),
+            )
+
+            ActivityScenario.launch(AssistantHistoryActivity::class.java).use {
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            }
+
+            val expectedStatus = app.getString(R.string.log_unknown_special, actionId)
+            val log = PrefsHelper.getLastTriggerLog(app).orEmpty()
+            assertTrue(log, log.endsWith("Target: $actionId\nStatus: $expectedStatus"))
+        } finally {
+            prefs.edit()
+                .putString("assistant_action", previousAction)
+                .putString("last_trigger_log", previousLog)
+                .commit()
             pm.setComponentEnabledSetting(component, original, PackageManager.DONT_KILL_APP)
         }
     }

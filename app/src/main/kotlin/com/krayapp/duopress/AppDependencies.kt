@@ -8,6 +8,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.krayapp.duopress.actions.ActionsViewModel
 import com.krayapp.duopress.actions.LegacyActionLabelResolver
+import com.krayapp.duopress.assistant.AssistantActionSelection
+import com.krayapp.duopress.assistant.AssistantActionViewModel
 import com.krayapp.duopress.data.SharedPrefsSettingsRepository
 import com.krayapp.duopress.diagnostics.DiagnosticsViewModel
 import com.krayapp.duopress.menu.MenuEditorViewModel
@@ -20,6 +22,7 @@ import com.krayapp.duopress.platform.AndroidDeviceStatusProbe
 import com.krayapp.duopress.platform.AndroidHandlerProbe
 import com.krayapp.duopress.platform.AndroidShortcutControl
 import com.krayapp.duopress.platform.AndroidShortcutGateway
+import com.krayapp.duopress.platform.AssistantHistoryControl
 import com.krayapp.duopress.platform.HandlerProbe
 import com.krayapp.duopress.platform.ShortcutControl
 import com.krayapp.duopress.platform.ShortcutGateway
@@ -36,6 +39,7 @@ internal class AppDependencies(
     shortcuts: ShortcutGateway? = null,
     shortcutControl: ShortcutControl? = null,
     handlerProbe: HandlerProbe = AndroidHandlerProbe(context.applicationContext),
+    assistantHistoryControl: AssistantHistoryControl = AndroidAssistantHistoryControl(context.applicationContext),
     private val isSupportedDevice: () -> Boolean = {
         isSupportedVendor(Build.MANUFACTURER, Build.BRAND)
     },
@@ -47,6 +51,7 @@ internal class AppDependencies(
     private val device = AndroidDeviceStatusProbe(appContext)
     private val catalog = AndroidAppCatalog(appContext)
     private val labels = LegacyActionLabelResolver(appContext)
+    private val assistantSelection = AssistantActionSelection(repository, assistantHistoryControl)
     private val androidShortcuts by lazy { AndroidShortcutGateway(appContext) }
     private val shortcutGateway by lazy { shortcuts ?: androidShortcuts }
     val shortcutControl = shortcutControl ?: AndroidShortcutControl { androidShortcuts }
@@ -68,8 +73,22 @@ internal class AppDependencies(
         }
     }
 
+    val assistantShortcutModels = viewModelFactory {
+        initializer {
+            ShortcutPickerViewModel(
+                repository,
+                catalog,
+                shortcutGateway,
+                createSavedStateHandle(),
+                target = ShortcutPickTarget.AssistantAction,
+                assistantSelection = assistantSelection,
+            )
+        }
+    }
+
     val routeModels = viewModelFactory {
-        initializer { ActionsViewModel(repository, handlerProbe, labels, assistantHistoryControl = AndroidAssistantHistoryControl(appContext)) }
+        initializer { ActionsViewModel(repository, handlerProbe, labels, assistantHistoryControl = assistantHistoryControl) }
+        initializer { AssistantActionViewModel(repository, catalog, assistantSelection, savedStateHandle = createSavedStateHandle()) }
         initializer { SettingsViewModel(repository, device) }
         initializer { DiagnosticsViewModel(repository, handlerProbe, appContext.packageName) }
         initializer { ActionPickerViewModel(repository, catalog, savedStateHandle = createSavedStateHandle()) }

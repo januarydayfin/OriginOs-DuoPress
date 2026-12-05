@@ -64,6 +64,67 @@ class SettingsCompatibilityTest {
     }
 
     @Test
+    fun assistantActionDefaultsToHistoryWithoutWritingPreference() = runBlocking {
+        withLegacyPreferences("assistant_action", "target_package") {
+            assertTrue(edit().remove("assistant_action").putString("target_package", "legacy.target").commit())
+
+            val snapshot = SharedPrefsSettingsRepository(context).snapshot()
+
+            assertEquals("special:notification_history", snapshot.assistantActionId)
+            assertFalse(contains("assistant_action"))
+            assertEquals("legacy.target", snapshot.targetId)
+        }
+    }
+
+    @Test
+    fun assistantActionWritesThroughLegacyHelperWithFallback() = runBlocking {
+        withLegacyPreferences("assistant_action", "target_package") {
+            assertTrue(edit().putString("target_package", "legacy.target").commit())
+            val repository = SharedPrefsSettingsRepository(context)
+
+            repository.update(SettingsChange.AssistantAction(" \t special:menu \t"))
+
+            assertEquals("special:menu", getString("assistant_action", null))
+            assertEquals("special:menu", PrefsHelper.getAssistantAction(context))
+            assertEquals("special:menu", repository.snapshot().assistantActionId)
+            assertEquals("legacy.target", repository.snapshot().targetId)
+
+            PrefsHelper.setAssistantAction(context, null)
+            assertEquals("special:notification_history", getString("assistant_action", null))
+            assertEquals("special:notification_history", repository.snapshot().assistantActionId)
+        }
+    }
+
+    @Test
+    fun notificationHistorySpecialActionUsesExistingLauncherContract() = runBlocking {
+        withLegacyPreferences("last_trigger_log") {
+            val success = ActionRunner.runSpecial(
+                context,
+                "special:notification_history",
+                Intent("test.assistant"),
+                openHistory = { true },
+            )
+            assertEquals(context.getString(R.string.log_history_opened), success)
+            assertTrue(
+                PrefsHelper.getLastTriggerLog(context).orEmpty()
+                    .endsWith("Target: special:notification_history\nStatus: $success"),
+            )
+
+            val failure = ActionRunner.runSpecial(
+                context,
+                "special:notification_history",
+                Intent("test.assistant"),
+                openHistory = { false },
+            )
+            assertEquals(context.getString(R.string.log_history_failed), failure)
+            assertTrue(
+                PrefsHelper.getLastTriggerLog(context).orEmpty()
+                    .endsWith("Target: special:notification_history\nStatus: $failure"),
+            )
+        }
+    }
+
+    @Test
     fun snapshotPreservesLegacyMenuOrderDuplicatesAndUnknownIds() = runBlocking {
         withLegacyPreferences("menu_items_json") {
             val rawJson = """[ "special:camera", "unknown:id", "special:camera", " app:org.example " ]"""
@@ -262,6 +323,18 @@ class SettingsCompatibilityTest {
         assertEquals("DuoPress", resolver.resolve(context.packageName, "auto"))
         val missing = "app:org.example.nonexistent"
         assertEquals(missing, resolver.resolve(missing, "auto"))
+    }
+
+    @Test
+    fun notificationHistoryLabelSupportsEnglishAndRussian() {
+        for ((language, expected) in listOf("en" to "Notification history", "ru" to "История уведомлений")) {
+            val configuration = Configuration(context.resources.configuration).apply {
+                setLocale(Locale.forLanguageTag(language))
+            }
+            val resolver = LegacyActionLabelResolver(context.createConfigurationContext(configuration))
+
+            assertEquals(expected, resolver.resolve("special:notification_history", "auto"))
+        }
     }
 
     @Test
