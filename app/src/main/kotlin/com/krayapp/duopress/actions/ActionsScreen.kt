@@ -73,25 +73,7 @@ fun ActionsScreen(
             style = MaterialTheme.typography.headlineLarge,
             modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
         )
-        SwipeRoute.entries.forEach { route ->
-            state.handler[route]?.let {
-                HandlerSummary(route, it.status, state.platformBusy, onIntent)
-            }
-        }
-        Text(
-            text = stringResource(R.string.handler_route_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        if (state.platformLaunchFailed) {
-            Text(
-                text = stringResource(R.string.actions_platform_launch_failed),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+        HandlerRoutesContent(state, onIntent)
         val settings = state.settings
         ActionCard(
             title = stringResource(R.string.actions_double_press),
@@ -126,6 +108,35 @@ fun ActionsScreen(
             },
             onClick = { onOpen(AppRoute.MenuEditor) },
         )
+    }
+}
+
+/** Общий блок маршрутов обработчиков для экрана «Действия» и стартового диалога. */
+@Composable
+internal fun HandlerRoutesContent(
+    state: ActionsState,
+    onIntent: (ActionsIntent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SwipeRoute.entries.forEach { route ->
+            state.handler[route]?.let {
+                HandlerSummary(route, it.status, state.platformBusy, onIntent)
+            }
+        }
+        Text(
+            text = stringResource(R.string.handler_route_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        if (state.platformLaunchFailed) {
+            Text(
+                text = stringResource(R.string.actions_platform_launch_failed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }
 
