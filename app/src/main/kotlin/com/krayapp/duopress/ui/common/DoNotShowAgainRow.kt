@@ -18,7 +18,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.krayapp.duopress.R
 
-/** Строка постоянного отказа от диалога с доступной областью нажатия и отступами. */
+/**
+ * Показывает флажок постоянного отказа от диалога с доступной областью нажатия и отступами.
+ *
+ * @param checked текущее значение флажка.
+ * @param onCheckedChange передаёт новое значение после нажатия на любую часть строки.
+ * @param modifier модификатор внешнего расположения строки.
+ */
 @Composable
 internal fun DoNotShowAgainRow(
     checked: Boolean,

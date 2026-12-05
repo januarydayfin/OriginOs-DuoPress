@@ -66,7 +66,11 @@ internal class AppDependencies(
         PrefsHelper.preferences(appContext).edit { putBoolean(SKIP_VENDOR_WARNING, true) }
     }
 
-    /** Разрешён ли показ стартового диалога маршрутов в новом запуске. */
+    /**
+     * Проверяет, разрешён ли показ стартового диалога маршрутов в новом запуске.
+     *
+     * @return `false`, если пользователь ранее выбрал «Не показывать снова».
+     */
     fun shouldShowHandlerSetupDialog(): Boolean =
         !PrefsHelper.preferences(appContext).getBoolean(SKIP_HANDLER_SETUP_DIALOG, false)
 

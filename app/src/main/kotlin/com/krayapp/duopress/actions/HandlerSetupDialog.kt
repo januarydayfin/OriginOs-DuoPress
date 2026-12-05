@@ -17,7 +17,13 @@ import androidx.compose.ui.window.DialogProperties
 import com.krayapp.duopress.R
 import com.krayapp.duopress.ui.common.DoNotShowAgainRow
 
-/** Предлагает назначить маршруты через тот же state и команды, что экран «Действия». */
+/**
+ * Предлагает назначить маршруты через тот же state и команды, что экран «Действия».
+ *
+ * @param state актуальные статусы маршрутов и доступность платформенных команд.
+ * @param onIntent передаёт выбранную пользователем настройку в общий сценарий «Действия».
+ * @param onClose возвращает итоговое значение флажка «Не показывать снова» при немедленном закрытии.
+ */
 @Composable
 internal fun HandlerSetupDialog(
     state: ActionsState,
