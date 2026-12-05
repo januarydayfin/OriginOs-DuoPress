@@ -100,6 +100,33 @@ class AppNavHostTest {
     }
 
     @Test
+    fun assistantRoutesSlideForwardAndBack() {
+        val restX = screenX(AppRoute.Actions)
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithText("Pick assistant action").performClick()
+            assertSlide(AppRoute.Actions, AppRoute.AssistantActionPicker, restX, forward = true)
+
+            compose.onNodeWithText("Pick assistant app").performClick()
+            assertSlide(AppRoute.AssistantActionPicker, AppRoute.AssistantAppPicker, restX, forward = true)
+
+            systemBack()
+            assertSlide(AppRoute.AssistantAppPicker, AppRoute.AssistantActionPicker, restX, forward = false)
+
+            compose.onNodeWithText("Pick assistant shortcut").performClick()
+            assertSlide(AppRoute.AssistantActionPicker, AppRoute.AssistantShortcutPicker, restX, forward = true)
+
+            systemBack()
+            assertSlide(AppRoute.AssistantShortcutPicker, AppRoute.AssistantActionPicker, restX, forward = false)
+
+            compose.onNode(backButton).performClick()
+            assertSlide(AppRoute.AssistantActionPicker, AppRoute.Actions, restX, forward = false)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun leavingLockscreenCannotChangeSettingsDuringTheSlide() {
         compose.onNodeWithText("Edit lockscreen").performClick()
         val toggle = compose.onNodeWithText("Toggle lockscreen", useUnmergedTree = true)
@@ -233,6 +260,7 @@ private fun TestScreen(
                 Button(onClick = { navigator.open(AppRoute.MenuEditor) }) { Text("Edit menu") }
                 Button(onClick = { navigator.open(AppRoute.Lockscreen) }) { Text("Edit lockscreen") }
                 Button(onClick = { navigator.open(AppRoute.ActionPicker) }) { Text("Pick action") }
+                Button(onClick = { navigator.open(AppRoute.AssistantActionPicker) }) { Text("Pick assistant action") }
             }
             AppRoute.Settings -> {
                 Text("Settings screen")
@@ -257,7 +285,17 @@ private fun TestScreen(
                 Text("Shortcut picker screen")
                 Button(onClick = { navigator.completeActionSelection(entry, { true }, {}) }) { Text("Use shortcut") }
             }
-            AppRoute.AssistantActionPicker -> Text("Assistant action picker")
+            AppRoute.AssistantActionPicker -> {
+                Text("Assistant action picker")
+                Button(onClick = { navigator.open(AppRoute.AssistantAppPicker) }) { Text("Pick assistant app") }
+                Button(onClick = { navigator.open(AppRoute.AssistantShortcutPicker) }) { Text("Pick assistant shortcut") }
+                Button(onClick = { navigator.completeActionSelection(entry, { true }, {}) }) { Text("Use assistant action") }
+            }
+            AppRoute.AssistantAppPicker -> Text("Assistant app picker")
+            AppRoute.AssistantShortcutPicker -> {
+                Text("Assistant shortcut picker")
+                Button(onClick = { navigator.completeActionSelection(entry, { true }, {}) }) { Text("Use assistant shortcut") }
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.krayapp.duopress.ShizukuShortcuts.Status
 import com.krayapp.duopress.ShortcutAction
+import com.krayapp.duopress.assistant.AssistantActionSelection
 import com.krayapp.duopress.data.SettingsChange
 import com.krayapp.duopress.data.SettingsRepository
 import com.krayapp.duopress.menu.MenuEdit
@@ -38,7 +39,7 @@ enum class ShortcutAccess {
 /** Результат Android-хоста; `Opened` означает только успешный запуск менеджера Shizuku. */
 enum class ShortcutPlatformResult { Granted, Denied, Failed, Opened }
 
-enum class ShortcutPickTarget { MainAction, MenuItem }
+enum class ShortcutPickTarget { MainAction, MenuItem, AssistantAction }
 
 sealed interface ShortcutLoad {
     data object Loading : ShortcutLoad
@@ -93,6 +94,7 @@ class ShortcutPickerViewModel(
     private val savedStateHandle: SavedStateHandle,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val target: ShortcutPickTarget = ShortcutPickTarget.MainAction,
+    private val assistantSelection: AssistantActionSelection? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
         ShortcutPickerState(query = savedStateHandle.get<String>(SHORTCUT_QUERY).orEmpty()),
@@ -122,6 +124,8 @@ class ShortcutPickerViewModel(
                     when (target) {
                         ShortcutPickTarget.MainAction -> it.copy(selectedShortcut = ShortcutAction.parse(settings.targetId))
                         ShortcutPickTarget.MenuItem -> it.copy(menuItems = settings.menuItems)
+                        ShortcutPickTarget.AssistantAction ->
+                            it.copy(selectedShortcut = ShortcutAction.parse(settings.assistantActionId))
                     }
                 }
             }
@@ -414,6 +418,12 @@ class ShortcutPickerViewModel(
                         ShortcutPickTarget.MainAction -> {
                             repository.update(SettingsChange.Target(action.toActionId()))
                             MenuEditResult.Applied
+                        }
+                        ShortcutPickTarget.AssistantAction -> if (gateway.status() == Status.OK) {
+                            val enabled = checkNotNull(assistantSelection).select(action.toActionId())
+                            if (enabled) MenuEditResult.Applied else MenuEditResult.NoChange
+                        } else {
+                            null
                         }
                     }
                 }
