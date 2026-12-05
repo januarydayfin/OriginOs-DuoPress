@@ -56,6 +56,17 @@ internal class PlatformRequestHost(
 
     fun openShizukuListing(): Boolean = openShizukuStore(::start)
 
+    /** Открывает общие настройки смартфона из туториала. */
+    fun openTutorialSettings(): Boolean = start(tutorialSettingsIntent())
+
+    /** Открывает vivo 钱包 либо поиск приложения, если запустить его не удалось. */
+    fun openVivoWalletTutorial(): Boolean = openVivoWalletOrSearch(
+        walletLaunchIntent = {
+            platformOrNull { activity.packageManager.getLaunchIntentForPackage(VIVO_WALLET_PACKAGE) }
+        },
+        start = ::start,
+    )
+
     fun execute(
         request: PlatformRequest,
         entryId: String,
