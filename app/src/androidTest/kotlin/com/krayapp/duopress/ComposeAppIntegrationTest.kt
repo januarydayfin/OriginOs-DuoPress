@@ -83,6 +83,8 @@ class ComposeAppIntegrationTest {
     private lateinit var scenario: ActivityScenario<MainActivity>
     private var originalTarget: String? = null
     private var originalAssistantAction: String? = null
+    private val handlerSetupOptOutKey = "skip_handler_setup_dialog"
+    private var originalHandlerSetupOptOut: Boolean? = null
     private lateinit var assistant: FakeAssistantControl
 
     @Before
@@ -90,6 +92,9 @@ class ComposeAppIntegrationTest {
         assertEquals("com.krayapp.duopress.debug", context.packageName)
         originalTarget = prefs.getString("target_package", null)
         originalAssistantAction = prefs.getString("assistant_action", null)
+        originalHandlerSetupOptOut = prefs.getBoolean(handlerSetupOptOutKey, false)
+            .takeIf { prefs.contains(handlerSetupOptOutKey) }
+        assertTrue(prefs.edit().putBoolean(handlerSetupOptOutKey, true).commit())
         assistant = FakeAssistantControl()
     }
 
@@ -102,6 +107,8 @@ class ComposeAppIntegrationTest {
         else edit.putString("target_package", originalTarget)
         if (originalAssistantAction == null) edit.remove("assistant_action")
         else edit.putString("assistant_action", originalAssistantAction)
+        originalHandlerSetupOptOut?.let { edit.putBoolean(handlerSetupOptOutKey, it) }
+            ?: edit.remove(handlerSetupOptOutKey)
         assertTrue(edit.commit())
     }
 

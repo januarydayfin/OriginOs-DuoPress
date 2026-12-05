@@ -29,13 +29,17 @@ class VendorWarningIntegrationTest {
     private val context = instrumentation.targetContext
     private val prefs = PrefsHelper.preferences(context)
     private val optOutKey = "skip_unsupported_vendor_warning"
+    private val handlerSetupOptOutKey = "skip_handler_setup_dialog"
     private var originalOptOut: Boolean? = null
+    private var originalHandlerSetupOptOut: Boolean? = null
     private var scenario: ActivityScenario<MainActivity>? = null
 
     @Before
     fun clearOptOut() {
         originalOptOut = prefs.getBoolean(optOutKey, false).takeIf { prefs.contains(optOutKey) }
-        assertTrue(prefs.edit().remove(optOutKey).commit())
+        originalHandlerSetupOptOut = prefs.getBoolean(handlerSetupOptOutKey, false)
+            .takeIf { prefs.contains(handlerSetupOptOutKey) }
+        assertTrue(prefs.edit().remove(optOutKey).putBoolean(handlerSetupOptOutKey, true).commit())
     }
 
     @After
@@ -44,6 +48,8 @@ class VendorWarningIntegrationTest {
         MainActivity.dependenciesOverride = null
         val edit = prefs.edit()
         originalOptOut?.let { edit.putBoolean(optOutKey, it) } ?: edit.remove(optOutKey)
+        originalHandlerSetupOptOut?.let { edit.putBoolean(handlerSetupOptOutKey, it) }
+            ?: edit.remove(handlerSetupOptOutKey)
         assertTrue(edit.commit())
     }
 

@@ -69,25 +69,7 @@ fun ActionsScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SwipeRoute.entries.forEach { route ->
-            state.handler[route]?.let {
-                HandlerSummary(route, it.status, state.platformBusy, onIntent)
-            }
-        }
-        Text(
-            text = stringResource(R.string.handler_route_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        if (state.platformLaunchFailed) {
-            Text(
-                text = stringResource(R.string.actions_platform_launch_failed),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+        HandlerRoutesContent(state, onIntent)
         val settings = state.settings
         ActionCard(
             title = stringResource(R.string.actions_double_press),
@@ -122,6 +104,40 @@ fun ActionsScreen(
             },
             onClick = { onOpen(AppRoute.MenuEditor) },
         )
+    }
+}
+
+/**
+ * Показывает общий блок маршрутов обработчиков для экрана «Действия» и стартового диалога.
+ *
+ * @param state актуальные статусы маршрутов, блокировка команд и ошибка запуска системного экрана.
+ * @param onIntent передаёт нажатие настройки маршрута или открытия сведений об обработчике.
+ */
+@Composable
+internal fun HandlerRoutesContent(
+    state: ActionsState,
+    onIntent: (ActionsIntent) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SwipeRoute.entries.forEach { route ->
+            state.handler[route]?.let {
+                HandlerSummary(route, it.status, state.platformBusy, onIntent)
+            }
+        }
+        Text(
+            text = stringResource(R.string.handler_route_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        if (state.platformLaunchFailed) {
+            Text(
+                text = stringResource(R.string.actions_platform_launch_failed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }
 

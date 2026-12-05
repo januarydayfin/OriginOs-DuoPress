@@ -66,6 +66,19 @@ internal class AppDependencies(
         PrefsHelper.preferences(appContext).edit { putBoolean(SKIP_VENDOR_WARNING, true) }
     }
 
+    /**
+     * Проверяет, разрешён ли показ стартового диалога маршрутов в новом запуске.
+     *
+     * @return `false`, если пользователь ранее выбрал «Не показывать снова».
+     */
+    fun shouldShowHandlerSetupDialog(): Boolean =
+        !PrefsHelper.preferences(appContext).getBoolean(SKIP_HANDLER_SETUP_DIALOG, false)
+
+    /** Сохраняет постоянный отказ от стартового диалога маршрутов. */
+    fun skipHandlerSetupDialog() {
+        PrefsHelper.preferences(appContext).edit { putBoolean(SKIP_HANDLER_SETUP_DIALOG, true) }
+    }
+
     val menuShortcutModels = viewModelFactory {
         initializer {
             ShortcutPickerViewModel(repository, catalog, shortcutGateway, createSavedStateHandle(),
@@ -98,5 +111,6 @@ internal class AppDependencies(
 
     private companion object {
         const val SKIP_VENDOR_WARNING = "skip_unsupported_vendor_warning"
+        const val SKIP_HANDLER_SETUP_DIALOG = "skip_handler_setup_dialog"
     }
 }

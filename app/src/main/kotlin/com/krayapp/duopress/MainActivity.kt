@@ -37,6 +37,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import com.krayapp.duopress.actions.ActionsIntent
 import com.krayapp.duopress.actions.ActionsScreen
 import com.krayapp.duopress.actions.ActionsViewModel
+import com.krayapp.duopress.actions.HandlerSetupDialog
 import com.krayapp.duopress.actions.LockscreenScreen
 import com.krayapp.duopress.assistant.AssistantActionIntent
 import com.krayapp.duopress.assistant.AssistantActionScreen
@@ -166,6 +167,9 @@ private class LauncherSession(val dependencies: AppDependencies) : ViewModel() {
 @Composable
 private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost) {
     var warnAboutVendor by rememberSaveable { mutableStateOf(session.dependencies.shouldWarnAboutVendor()) }
+    var showHandlerSetup by rememberSaveable {
+        mutableStateOf(session.dependencies.shouldShowHandlerSetupDialog())
+    }
     var showPowerButtonTutorial by rememberSaveable { mutableStateOf(false) }
     var shizukuInstalled by remember { mutableStateOf<Boolean?>(null) }
     var shizukuAccess by remember { mutableStateOf<Boolean?>(null) }
@@ -220,6 +224,12 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
                     ActionsScreen(state, model::onIntent, onOpen = {
                         if (navigator.isResumed(entry)) navigator.open(it)
                     })
+                    if (!warnAboutVendor && showHandlerSetup && state.needsHandlerSetup) {
+                        HandlerSetupDialog(state, model::onIntent, onClose = { doNotShowAgain ->
+                            if (doNotShowAgain) session.dependencies.skipHandlerSetupDialog()
+                            showHandlerSetup = false
+                        })
+                    }
                 } else {
                     LockscreenScreen(state, model::onIntent)
                 }
