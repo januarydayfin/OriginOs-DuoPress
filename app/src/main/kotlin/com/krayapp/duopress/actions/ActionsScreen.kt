@@ -51,6 +51,7 @@ import com.krayapp.duopress.ui.theme.AppTheme
 
 /**
  * Показывает состояние обработчика и переходы к редактированию действий.
+ * Заголовок корневого экрана и кнопку туториала размещает navigation-хост.
  *
  * @param state снимок общего сценария «Действия».
  * @param onIntent передаёт нажатие кнопки настройки обработчика.
@@ -68,11 +69,6 @@ fun ActionsScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(R.string.nav_actions),
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
-        )
         SwipeRoute.entries.forEach { route ->
             state.handler[route]?.let {
                 HandlerSummary(route, it.status, state.platformBusy, onIntent)

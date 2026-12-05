@@ -2,21 +2,31 @@ package com.krayapp.duopress.tutorial
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -27,6 +37,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.krayapp.duopress.R
 import com.krayapp.duopress.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -138,6 +150,35 @@ class PowerButtonTutorialSheetTest {
         repeat(3) { page ->
             compose.onNodeWithTag("tutorial_page_indicator_global_$page").assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun tutorialTitleDoesNotOverlapTabsAtLargeFont() {
+        showContent(modifier = Modifier.fillMaxWidth().height(480.dp), fontScale = 2f)
+
+        val title = compose.onNodeWithText(text(R.string.tutorial_title)).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        assertTrue(title.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
+        assertEquals("The title must stay on one line at large font", 1, layouts.single().lineCount)
+    }
+
+    @Test
+    fun tutorialImagesFillAvailablePageWidth() {
+        val scheme = lightColorScheme()
+        compose.setContent {
+            MaterialTheme(colorScheme = scheme) {
+                Surface(modifier = Modifier.fillMaxSize(), color = scheme.surface) {
+                    PowerButtonTutorialContent({}, {}, {}, Modifier.fillMaxSize())
+                }
+            }
+        }
+        selectTab(R.string.tutorial_tab_chinese)
+
+        val image = compose.onNodeWithTag("tutorial_image_chinese_0").fetchSemanticsNode().boundsInRoot
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        val leftEdge = pixels[image.left.toInt() + 8, image.top.toInt() + 8].toArgb()
+
+        assertNotEquals("The screenshot must reach the left content edge", scheme.surface.toArgb(), leftEdge)
     }
 
     private fun showSheet(

@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -53,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -114,6 +117,8 @@ internal fun PowerButtonTutorialContent(
                 Text(
                     text = stringResource(R.string.tutorial_title),
                     modifier = Modifier.semantics { heading() },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             },
             navigationIcon = {
@@ -173,12 +178,18 @@ private fun TutorialPage(
             TutorialAction.VivoWallet -> TutorialButton(R.string.tutorial_open_vivo_wallet, onOpenVivoWallet)
             null -> Unit
         }
-        Image(
-            painter = painterResource(page.image),
-            contentDescription = null,
-            modifier = Modifier.fillMaxWidth().testTag("tutorial_image_${region.key}_$index"),
-            contentScale = ContentScale.Fit,
-        )
+        val painter = painterResource(page.image)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val ratio = painter.intrinsicSize.width / painter.intrinsicSize.height
+            Image(
+                painter = painter,
+                contentDescription = null,
+                modifier = Modifier
+                    .requiredSize(width = maxWidth, height = maxWidth / ratio)
+                    .testTag("tutorial_image_${region.key}_$index"),
+                contentScale = ContentScale.Fit,
+            )
+        }
         Spacer(Modifier.height(8.dp))
     }
 }

@@ -37,6 +37,7 @@
 
     <!-- Double-press activation tutorial -->
     <string name="tutorial_title">Enable double press</string>
+    <string name="tutorial_open">Open tutorial</string>
     <string name="tutorial_tab_global">Global</string>
     <string name="tutorial_tab_chinese">Chinese</string>
     <string name="tutorial_step">Step %1$d of %2$d</string>

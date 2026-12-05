@@ -39,6 +39,7 @@
 
     <!-- Туториал включения двойного нажатия -->
     <string name="tutorial_title">Как включить двойное нажатие</string>
+    <string name="tutorial_open">Открыть инструкцию</string>
     <string name="tutorial_tab_global">Глобальный</string>
     <string name="tutorial_tab_chinese">Китайский</string>
     <string name="tutorial_step">Шаг %1$d из %2$d</string>

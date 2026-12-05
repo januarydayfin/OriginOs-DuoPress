@@ -113,6 +113,7 @@ fun AppNavHost(
     render: @Composable (AppRoute, NavBackStackEntry, AppNavigator) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (NavBackStackEntry, NavBackStackEntry) -> Boolean = { _, _ -> false },
+    actionsToolbarActions: @Composable () -> Unit = {},
     menuEditorActions: @Composable (NavBackStackEntry) -> Unit = {},
 ) {
     val navController = rememberNavController()
@@ -133,22 +134,31 @@ fun AppNavHost(
         modifier = modifier,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            if (nestedTitle != null) {
-                TopAppBar(
-                    title = { Text(stringResource(nestedTitle), Modifier.semantics { heading() }) },
-                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                    actions = {
-                        entry?.takeIf { it.destination.hasRoute<AppRoute.MenuEditor>() }?.let { menuEditorActions(it) }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { entry?.let { navigator.back(it, onBack) } }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.btn_back),
-                            )
-                        }
-                    },
-                )
+            when {
+                nestedTitle != null -> {
+                    TopAppBar(
+                        title = { Text(stringResource(nestedTitle), Modifier.semantics { heading() }) },
+                        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                        actions = {
+                            entry?.takeIf { it.destination.hasRoute<AppRoute.MenuEditor>() }?.let { menuEditorActions(it) }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = { entry?.let { navigator.back(it, onBack) } }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.btn_back),
+                                )
+                            }
+                        },
+                    )
+                }
+                selectedSection?.route == AppRoute.Actions -> {
+                    TopAppBar(
+                        title = { Text(stringResource(R.string.nav_actions), Modifier.semantics { heading() }) },
+                        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                        actions = { actionsToolbarActions() },
+                    )
+                }
             }
         },
         bottomBar = {
