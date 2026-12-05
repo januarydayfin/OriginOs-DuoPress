@@ -60,6 +60,17 @@ fun AssistantActionScreen(
     )
 }
 
+/**
+ * Отображает состояние выбора AI Next Up и передаёт действия пользователя без обращения к платформе напрямую.
+ *
+ * @param state текущий сохранённый ID, состояние обработчика, поиск и стадия подтверждения.
+ * @param onIntent обработчик выбора плитки, ручного ввода и возврата штатного AI Next Up.
+ * @param onOpenApps открывает вложенный список установленных приложений.
+ * @param onOpenShortcuts открывает вложенный список доступных ярлыков.
+ * @param shizukuInstalled наличие Shizuku; `null`, пока проверка ещё идёт.
+ * @param onOpenShizukuStore открывает страницу установки Shizuku и сообщает, удалось ли это.
+ * @param modifier модификатор прокручиваемого корня экрана.
+ */
 @Composable
 internal fun AssistantActionContent(
     state: AssistantActionState,

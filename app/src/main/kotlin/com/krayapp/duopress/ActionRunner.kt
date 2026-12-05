@@ -131,6 +131,16 @@ class ActionRunner private constructor() {
             return result
         }
 
+        /**
+         * Выполняет встроенное special-действие и записывает его результат в общий журнал.
+         *
+         * @param context контекст для запуска действий и локализации результата.
+         * @param id канонический идентификатор встроенного действия.
+         * @param sourceIntent исходное системное событие для диагностики.
+         * @param openHistory стратегия открытия системной истории уведомлений.
+         * @return локализованный статус выполнения или причина отказа.
+         * @throws CancellationException если ожидание действия отменено вызывающей корутиной.
+         */
         internal suspend fun runSpecial(
             context: Context,
             id: String,

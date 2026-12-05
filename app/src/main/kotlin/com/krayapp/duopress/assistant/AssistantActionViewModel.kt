@@ -41,6 +41,13 @@ sealed interface AssistantActionIntent {
     data object Exit : AssistantActionIntent
 }
 
+/**
+ * Снимок отдельного выбора действия для кнопки AI Next Up.
+ *
+ * @property actionId сохранённое действие DuoPress, которое остаётся даже при возврате штатного AI Next Up.
+ * @property handlerEnabled фактическое состояние обработчика; `null`, пока оно неизвестно или не читается.
+ * @property selection стадия подтверждения выбора, препятствующая повторному назначению во время записи.
+ */
 data class AssistantActionState(
     val actionId: String = PrefsHelper.DEFAULT_ASSISTANT_ACTION,
     val handlerEnabled: Boolean? = null,
@@ -89,6 +96,11 @@ class AssistantActionViewModel(
         loadApps()
     }
 
+    /**
+     * Принимает выбор плитки, поисковый запрос или выход и запускает подтверждение соответствующего изменения.
+     *
+     * @param intent пользовательское событие активного экрана AI Next Up.
+     */
     @MainThread
     fun onIntent(intent: AssistantActionIntent) {
         if (closed) return
