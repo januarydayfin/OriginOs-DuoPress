@@ -194,6 +194,7 @@ private fun LauncherContent(session: LauncherSession, host: PlatformRequestHost)
                     LockscreenScreen(state, model::onIntent)
                 }
             }
+            AppRoute.AssistantActionPicker -> Unit
             AppRoute.Settings -> {
                 val model = session.model<SettingsViewModel>(entry)
                 val state by model.state.collectAsStateWithLifecycle()

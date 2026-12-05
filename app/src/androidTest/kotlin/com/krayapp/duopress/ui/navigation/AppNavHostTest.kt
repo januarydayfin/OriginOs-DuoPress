@@ -257,6 +257,7 @@ private fun TestScreen(
                 Text("Shortcut picker screen")
                 Button(onClick = { navigator.completeActionSelection(entry, { true }, {}) }) { Text("Use shortcut") }
             }
+            AppRoute.AssistantActionPicker -> Text("Assistant action picker")
         }
     }
 }

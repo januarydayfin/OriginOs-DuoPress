@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -42,6 +43,8 @@ class ActionsScreenTest {
         val state = fixture().copy(
             settings = fixture().settings!!.copy(lockscreenEnabled = false),
             handler = HandlerRouting(HandlerSnapshot(HandlerStatus.ThisApp, emptyList())),
+            assistantEnabled = true,
+            assistantActionLabel = "Selected assistant",
         )
         compose.setContent {
             AppTheme { ActionsScreen(state, onIntent = {}, onOpen = { opened.add(it) }) }
@@ -55,10 +58,16 @@ class ActionsScreenTest {
                 hasText(resources.getString(R.string.actions_same_as_unlocked)),
         ).assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         compose.onNode(
+            hasText(resources.getString(R.string.ai_next_up)) and hasText("Selected assistant"),
+        ).assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNode(
             hasText(resources.getString(R.string.card_menu_title)) and
                 hasText(resources.getQuantityString(R.plurals.actions_menu_count, 2, 2)),
         ).assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(listOf(AppRoute.ActionPicker, AppRoute.Lockscreen, AppRoute.MenuEditor), opened)
+        assertEquals(
+            listOf(AppRoute.ActionPicker, AppRoute.Lockscreen, AppRoute.AssistantActionPicker, AppRoute.MenuEditor),
+            opened,
+        )
         compose.onNodeWithText(resources.getString(R.string.actions_configure_handler)).assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.actions_open_handler_details)).assertDoesNotExist()
     }
@@ -129,23 +138,27 @@ class ActionsScreenTest {
     }
 
     @Test
-    fun assistantHistorySwitchStartsOffAndEmitsToggle() {
-        val state = mutableStateOf(fixture().copy(assistantHistoryEnabled = false))
-        val intents = mutableListOf<ActionsIntent>()
+    fun assistantCardShowsSystemDefaultAndOpensPicker() {
+        val state = mutableStateOf(fixture().copy(assistantEnabled = false))
+        val opened = mutableListOf<AppRoute>()
         compose.setContent {
-            AppTheme { ActionsScreen(state.value, onIntent = { intents.add(it) }, onOpen = {}) }
+            AppTheme { ActionsScreen(state.value, onIntent = {}, onOpen = { opened += it }) }
         }
 
         val resources = compose.activity.resources
-        val toggle = compose.onNodeWithText(resources.getString(R.string.actions_assistant_history_switch))
-        toggle.assertIsOff().assertHasClickAction().assertHeightIsAtLeast(48.dp)
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
-            .assertIsDisplayed()
-        compose.onNodeWithText(resources.getString(R.string.actions_assistant_history_hint)).assertIsDisplayed()
-        toggle.performClick()
-        assertEquals(listOf(ActionsIntent.ToggleAssistantHistory), intents)
-        compose.runOnIdle { state.value = state.value.copy(assistantHistoryEnabled = true) }
-        toggle.assertIsOn()
+        val aiNextUp = resources.getString(R.string.ai_next_up)
+        val card = compose.onNode(hasText(aiNextUp) and hasClickAction())
+        card.assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button) and hasText(aiNextUp))
+            .assertHasClickAction()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)).assertDoesNotExist()
+        card.performClick()
+        assertEquals(listOf(AppRoute.AssistantActionPicker), opened)
+
+        compose.runOnIdle {
+            state.value = state.value.copy(assistantEnabled = true, assistantActionLabel = "Notification history")
+        }
+        compose.onNode(hasText(aiNextUp) and hasText("Notification history") and hasClickAction()).assertIsDisplayed()
     }
 
     private fun fixture() = ActionsState(
