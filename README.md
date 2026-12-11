@@ -6,6 +6,8 @@ DuoPress переназначает жест, которым **vivo** и **iQOO*
 
 **[Собрать DuoPress](#сборка-и-тесты)** · **[Релизы](https://github.com/januarydayfin/OriginOs-DuoPress/releases)** · **[Быстрая настройка](#быстрая-настройка)** · **[Архитектура](#архитектура)**
 
+<a href="https://play.google.com/store/apps/details?id=com.krayapp.duopress"><img src="https://play.google.com/intl/ru/badges/static/images/badges/ru_badge_web_generic.png" alt="Доступно в Google Play" height="60"></a>
+
 ## Скриншоты
 
 | Действия | Выбор действия | Редактор меню | Панель действий |
