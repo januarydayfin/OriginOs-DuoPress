@@ -28,6 +28,7 @@ open class PrefsHelper {
         // Ограничения журнала для Intent, поступающих в экспортированную Activity.
         private const val LOG_MAX_TOTAL = 1000
         private const val LOG_MAX_EXTRA_VALUE = 100
+        private const val LOG_MAX_STATUS_VALUE = 250
 
         const val SPECIAL_PREFIX = "special:"
         const val SPECIAL_TORCH = "special:torch"
@@ -256,28 +257,46 @@ open class PrefsHelper {
         fun saveTriggerLog(context: Context?, intent: Intent?, launchedTarget: String?, status: String?) {
             try {
                 val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-                val log = StringBuilder()
-                log.append("Time: ").append(sdf.format(Date())).append('\n')
-                if (intent != null) {
-                    log.append("Action: ").append(safe(intent.action, LOG_MAX_EXTRA_VALUE)).append('\n')
-                    val extras = intent.extras
-                    if (extras != null && !extras.isEmpty) {
-                        log.append("Extras: ")
-                        for (key in extras.keySet()) {
-                            val value = java.lang.String.valueOf(extras.get(key))
-                            log.append(key).append('=').append(safe(value, LOG_MAX_EXTRA_VALUE)).append("; ")
-                        }
-                        log.append('\n')
-                    }
-                }
-                log.append("Target: ").append(safe(launchedTarget, LOG_MAX_EXTRA_VALUE)).append('\n')
-                log.append("Status: ").append(safe(status, LOG_MAX_EXTRA_VALUE))
-
-                val written = safe(log.toString(), LOG_MAX_TOTAL)
+                val extrasList = intent?.extras?.takeIf { !it.isEmpty }?.let { extras ->
+                    extras.keySet().map { key -> key to java.lang.String.valueOf(extras.get(key)) }
+                }.orEmpty()
+                val written = formatTriggerLog(
+                    timestamp = sdf.format(Date()),
+                    action = intent?.action,
+                    extras = extrasList,
+                    launchedTarget = launchedTarget,
+                    status = status,
+                    includeAction = intent != null,
+                )
                 if (context != null) preferences(context).edit().putString(KEY_LAST_TRIGGER, written).apply()
             } catch (_: Exception) {
                 // Ошибка диагностики не должна прерывать действие.
             }
+        }
+
+        internal fun formatTriggerLog(
+            timestamp: String,
+            action: String?,
+            extras: List<Pair<String, String>>,
+            launchedTarget: String?,
+            status: String?,
+            includeAction: Boolean = action != null,
+        ): String {
+            val log = StringBuilder()
+            log.append("Time: ").append(timestamp).append('\n')
+            if (includeAction) {
+                log.append("Action: ").append(safe(action, LOG_MAX_EXTRA_VALUE)).append('\n')
+                if (extras.isNotEmpty()) {
+                    log.append("Extras: ")
+                    for ((key, value) in extras) {
+                        log.append(key).append('=').append(safe(value, LOG_MAX_EXTRA_VALUE)).append("; ")
+                    }
+                    log.append('\n')
+                }
+            }
+            log.append("Target: ").append(safe(launchedTarget, LOG_MAX_EXTRA_VALUE)).append('\n')
+            log.append("Status: ").append(safe(status, LOG_MAX_STATUS_VALUE))
+            return safe(log.toString(), LOG_MAX_TOTAL)
         }
 
         private fun safe(value: String?, maxChars: Int): String = when {

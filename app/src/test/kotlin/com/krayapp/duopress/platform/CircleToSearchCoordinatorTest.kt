@@ -58,7 +58,15 @@ class CircleToSearchCoordinatorTest {
 
             assertEquals(CircleToSearchOutcome.RepairedAndAccepted, outcome)
             assertEquals(
-                listOf("fix:$PREFERRED_GOOGLE_VOICE_SERVICE", "show", "sleep:250", "show", "sleep:250", "show"),
+                listOf(
+                    "fix:$PREFERRED_GOOGLE_VOICE_SERVICE",
+                    "sleep:250",
+                    "show",
+                    "sleep:250",
+                    "show",
+                    "sleep:250",
+                    "show",
+                ),
                 events,
             )
         }
@@ -88,7 +96,7 @@ class CircleToSearchCoordinatorTest {
 
         assertEquals(CircleToSearchOutcome.RepairedAndAccepted, outcome)
         assertEquals(
-            listOf("show", "fix:$PREFERRED_GOOGLE_VOICE_SERVICE", "show", "sleep:250", "show"),
+            listOf("show", "fix:$PREFERRED_GOOGLE_VOICE_SERVICE", "sleep:250", "show", "sleep:250", "show"),
             events,
         )
     }
@@ -137,7 +145,25 @@ class CircleToSearchCoordinatorTest {
             outcome,
         )
         assertEquals(5, showCalls)
-        assertEquals(listOf(250L, 250L, 250L, 250L), sleeps)
+        assertEquals(listOf(250L, 250L, 250L, 250L, 250L), sleeps)
+    }
+
+    @Test
+    fun waitsBeforeFirstRetryAfterApplyFixToAvoidObserverRace() {
+        val events = mutableListOf<String>()
+        val outcome = runCircleToSearchWithAutoFix(
+            readState = { AssistantSettingsState("com.vivo.agent/.Jovi", "com.vivo.agent/.Jovi", "1", "1") },
+            resolveGoogleComponent = { PREFERRED_GOOGLE_VOICE_SERVICE },
+            applyFix = { events.add("fix") },
+            showSession = {
+                events.add("show")
+                true
+            },
+            sleepMs = { events.add("sleep:$it") },
+        )
+
+        assertEquals(CircleToSearchOutcome.RepairedAndAccepted, outcome)
+        assertEquals(listOf("fix", "sleep:250", "show"), events)
     }
 
     @Test

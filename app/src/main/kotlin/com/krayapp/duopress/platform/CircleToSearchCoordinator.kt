@@ -98,12 +98,10 @@ internal fun runCircleToSearchWithAutoFix(
     val component = resolveGoogleComponent() ?: return CircleToSearchOutcome.GoogleAssistantMissing
     applyFix(component)
 
-    for (attempt in 0 until maxRetryAttempts) {
+    repeat(maxRetryAttempts) {
+        sleepMs(retryDelayMs)
         if (showSession()) {
             return CircleToSearchOutcome.RepairedAndAccepted
-        }
-        if (attempt + 1 < maxRetryAttempts) {
-            sleepMs(retryDelayMs)
         }
     }
 
