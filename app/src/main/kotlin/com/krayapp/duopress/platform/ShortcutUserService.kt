@@ -1,7 +1,9 @@
 package com.krayapp.duopress.platform
 
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
@@ -15,22 +17,28 @@ import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
 import android.os.UserHandle
+import android.provider.Settings
 import androidx.annotation.RequiresApi
+import java.io.File
 import java.lang.reflect.InvocationTargetException
-import kotlin.system.exitProcess
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
+import kotlin.system.exitProcess
 import rikka.shizuku.SystemServiceHelper
 
 /** Выполняет вызовы от имени ADB shell, по запросу только из DuoPress. */
 @RequiresApi(Build.VERSION_CODES.R)
 class ShortcutUserService(private val context: Context) : IShortcutService.Stub() {
-    private val launcherApps by lazy {
+    private val shellContext by lazy {
         check(Process.myUid() == Process.SHELL_UID) { "Shizuku must run as ADB shell" }
-        val shellContext = try {
+        try {
             context.createPackageContext("com.android.shell", 0)
         } catch (e: PackageManager.NameNotFoundException) {
             throw IllegalStateException("Android shell package is not available", e)
         }
+    }
+
+    private val launcherApps by lazy {
         checkNotNull(shellContext.getSystemService(LauncherApps::class.java))
             .also { check(it.hasShortcutHostPermission()) { "Shell has no shortcut host permission" } }
     }
@@ -63,13 +71,98 @@ class ShortcutUserService(private val context: Context) : IShortcutService.Stub(
         return renderShortcutIcon(launcherApps.getShortcutIconDrawable(shortcut, densityDpi), sizePx)
     }
 
-    /** Передаёт ассистенту прежний запрос DuoPress; ответ не подтверждает появление оверлея. */
-    override fun requestCircleToSearch(): Boolean {
+    /**
+     * Передаёт ассистенту запрос Circle to Search, при необходимости автоматически
+     * настраивая VoiceInteractionService Google через shell; ответ не подтверждает появление оверлея.
+     */
+    override fun requestCircleToSearch(): String {
         val user = enforceAppCaller()
         check(Process.myUid() == Process.SHELL_UID) { "Shizuku must run as ADB shell" }
         check(user == Process.myUserHandle()) { "Circle to Search is unavailable in this Android user profile" }
 
         val identity = Binder.clearCallingIdentity()
+        try {
+            return runCircleToSearchWithAutoFix(
+                readState = ::readAssistantSettingsState,
+                resolveGoogleComponent = ::resolveGoogleVoiceInteractionComponent,
+                applyFix = ::applyGoogleAssistantFix,
+                showSession = ::invokeVoiceInteractionSession,
+                sleepMs = { ms ->
+                    try {
+                        Thread.sleep(ms)
+                    } catch (e: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw IllegalStateException("Circle to Search retry interrupted", e)
+                    }
+                },
+            ).encodeWire()
+        } finally {
+            Binder.restoreCallingIdentity(identity)
+        }
+    }
+
+    private fun readAssistantSettingsState(): AssistantSettingsState {
+        val resolver = shellContext.contentResolver
+        return AssistantSettingsState(
+            assistant = Settings.Secure.getString(resolver, SETTING_ASSISTANT),
+            voiceInteractionService = Settings.Secure.getString(resolver, SETTING_VOICE_INTERACTION_SERVICE),
+            assistStructureEnabled = Settings.Secure.getString(resolver, SETTING_ASSIST_STRUCTURE_ENABLED),
+            assistScreenshotEnabled = Settings.Secure.getString(resolver, SETTING_ASSIST_SCREENSHOT_ENABLED),
+        )
+    }
+
+    private fun resolveGoogleVoiceInteractionComponent(): String? {
+        val intent = Intent(ACTION_VOICE_INTERACTION_SERVICE).setPackage(GOOGLE_APP_PACKAGE)
+        val services = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            shellContext.packageManager.queryIntentServices(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            shellContext.packageManager.queryIntentServices(intent, 0)
+        }
+        val candidates = services
+            .mapNotNull { it.serviceInfo }
+            .map { ComponentName(it.packageName, it.name).flattenToString() }
+        return selectGoogleVoiceInteractionComponent(candidates)
+    }
+
+    private fun applyGoogleAssistantFix(component: String) {
+        val userId = (Process.myUid() / PER_USER_RANGE).toString()
+        runShellCommand(
+            listOf(
+                "/system/bin/cmd",
+                "role",
+                "add-role-holder",
+                "--user",
+                userId,
+                ROLE_ASSISTANT,
+                GOOGLE_APP_PACKAGE,
+            ),
+        )
+
+        val resolver = shellContext.contentResolver
+        val updates = listOf(
+            SETTING_ASSISTANT to component,
+            SETTING_VOICE_INTERACTION_SERVICE to component,
+            SETTING_ASSIST_STRUCTURE_ENABLED to "1",
+            SETTING_ASSIST_SCREENSHOT_ENABLED to "1",
+        )
+        for ((key, value) in updates) {
+            val written = try {
+                Settings.Secure.putString(resolver, key, value)
+            } catch (_: Exception) {
+                false
+            }
+            if (!written) {
+                check(
+                    runShellCommand(
+                        listOf("/system/bin/settings", "put", "secure", "--user", userId, key, value),
+                    ),
+                ) { "Failed to write secure setting $key" }
+            }
+        }
+    }
+
+    private fun invokeVoiceInteractionSession(): Boolean {
         try {
             val binder = checkNotNull(SystemServiceHelper.getSystemService("voiceinteraction")) {
                 "Android voice interaction service is unavailable"
@@ -98,9 +191,38 @@ class ShortcutUserService(private val context: Context) : IShortcutService.Stub(
         } catch (e: ReflectiveOperationException) {
             val cause = (e as? InvocationTargetException)?.targetException ?: e
             throw IllegalStateException("${cause.javaClass.simpleName}: ${cause.message.orEmpty()}")
-        } finally {
-            Binder.restoreCallingIdentity(identity)
         }
+    }
+
+    private fun runShellCommand(command: List<String>, timeoutMs: Long = SHELL_COMMAND_TIMEOUT_MS): Boolean {
+        var process: java.lang.Process? = null
+        return try {
+            val devNull = File("/dev/null")
+            process = ProcessBuilder(command)
+                .redirectOutput(devNull)
+                .redirectError(devNull)
+                .start()
+            if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                false
+            } else {
+                process.exitValue() == 0
+            }
+        } catch (_: Exception) {
+            process?.destroyForcibly()
+            false
+        }
+    }
+
+    private companion object {
+        const val ACTION_VOICE_INTERACTION_SERVICE = "android.service.voice.VoiceInteractionService"
+        const val ROLE_ASSISTANT = "android.app.role.ASSISTANT"
+        const val SETTING_ASSISTANT = "assistant"
+        const val SETTING_VOICE_INTERACTION_SERVICE = "voice_interaction_service"
+        const val SETTING_ASSIST_STRUCTURE_ENABLED = "assist_structure_enabled"
+        const val SETTING_ASSIST_SCREENSHOT_ENABLED = "assist_screenshot_enabled"
+        const val PER_USER_RANGE = 100_000
+        const val SHELL_COMMAND_TIMEOUT_MS = 1_000L
     }
 
     override fun destroy() {

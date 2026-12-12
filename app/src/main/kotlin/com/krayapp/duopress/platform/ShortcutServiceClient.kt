@@ -35,7 +35,7 @@ internal class ShortcutServiceClient(
         .tag("duopress-shortcuts-${Process.myUid()}")
         .processNameSuffix("shortcuts")
         .daemon(false)
-        .version(2)
+        .version(3)
 
     private val connection = ShortcutServiceConnection(::bind, { it.asBinder().isBinderAlive })
 
@@ -49,9 +49,11 @@ internal class ShortcutServiceClient(
     /**
      * Передаёт запрос поиска через UserService после проверки доступа Shizuku.
      *
-     * @return принял ли системный сервис запрос; появление оверлея этим не подтверждается.
+     * @return результат запроса и возможной авто-настройки ассистента; появление оверлея не подтверждается.
      */
-    suspend fun requestCircleToSearch(): Boolean = withService { it.requestCircleToSearch() }
+    suspend fun requestCircleToSearch(): CircleToSearchOutcome = withService {
+        decodeCircleToSearchOutcome(it.requestCircleToSearch())
+    }
 
     /**
      * Отправляет запрос на запуск ярлыка, не дублируя его при отмене после подготовки.

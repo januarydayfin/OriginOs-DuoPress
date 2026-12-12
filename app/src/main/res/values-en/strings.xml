@@ -89,7 +89,12 @@
     <string name="circle_shizuku_access_message">Start Shizuku via wireless debugging or ADB, then grant DuoPress access from Shortcuts.</string>
     <string name="circle_open_shortcuts">Open Shortcuts</string>
     <string name="log_circle_requested">Circle to Search: assistant accepted the request</string>
+    <string name="log_circle_repaired_requested">Circle to Search: assistant set to Google, request accepted</string>
+    <string name="log_circle_google_missing">Circle to Search: Google assistant service not found</string>
     <string name="log_circle_rejected">Circle to Search: assistant did not open a session</string>
+    <string name="log_circle_rejected_with_assistant">Circle to Search: assistant did not open a session (%1$s)</string>
+    <string name="log_circle_rejected_after_repair">Circle to Search: assistant did not open a session after setup (%1$s)</string>
+    <string name="circle_assistant_none">none</string>
     <string name="log_circle_failed">Circle to Search: %1$s</string>
     <string name="log_circle_locked">Circle to Search: unlock your device first</string>
     <string name="name_vpn">Toggle VPN</string>

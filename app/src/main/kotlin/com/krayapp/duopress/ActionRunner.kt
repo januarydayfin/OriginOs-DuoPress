@@ -9,6 +9,7 @@ import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.provider.MediaStore
 import com.krayapp.duopress.platform.CameraManagerTorchPlatform
+import com.krayapp.duopress.platform.CircleToSearchOutcome
 import com.krayapp.duopress.platform.ShortcutServiceClient
 import com.krayapp.duopress.platform.openNotificationHistory
 import com.krayapp.duopress.platform.TorchPlatform
@@ -188,13 +189,26 @@ class ActionRunner private constructor() {
 
         private suspend fun requestCircleToSearch(context: Context, sourceIntent: Intent?, id: String): String {
             val status = try {
-                val statusRes = when {
-                    context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true ->
-                        R.string.log_circle_locked
-                    ShortcutServiceClient.get(context).requestCircleToSearch() -> R.string.log_circle_requested
-                    else -> R.string.log_circle_rejected
+                if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) {
+                    context.getString(R.string.log_circle_locked)
+                } else {
+                    when (val outcome = ShortcutServiceClient.get(context).requestCircleToSearch()) {
+                        CircleToSearchOutcome.Accepted -> context.getString(R.string.log_circle_requested)
+                        CircleToSearchOutcome.RepairedAndAccepted ->
+                            context.getString(R.string.log_circle_repaired_requested)
+                        CircleToSearchOutcome.GoogleAssistantMissing ->
+                            context.getString(R.string.log_circle_google_missing)
+                        is CircleToSearchOutcome.Rejected -> {
+                            val assistant = outcome.currentAssistant ?: context.getString(R.string.circle_assistant_none)
+                            val resId = if (outcome.repaired) {
+                                R.string.log_circle_rejected_after_repair
+                            } else {
+                                R.string.log_circle_rejected_with_assistant
+                            }
+                            context.getString(resId, assistant)
+                        }
+                    }
                 }
-                context.getString(statusRes)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
