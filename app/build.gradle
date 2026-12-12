@@ -13,7 +13,7 @@ android {
         applicationId "com.krayapp.duopress"
         minSdk 25
         targetSdk 37
-        versionCode 260
+        versionCode 2510
         versionName "2.5.10"
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
