@@ -17,8 +17,8 @@ import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
 import android.os.UserHandle
-import android.provider.Settings
 import androidx.annotation.RequiresApi
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.TimeUnit
@@ -102,14 +102,25 @@ class ShortcutUserService(private val context: Context) : IShortcutService.Stub(
     }
 
     private fun readAssistantSettingsState(): AssistantSettingsState {
-        val resolver = shellContext.contentResolver
+        val userId = (Process.myUid() / PER_USER_RANGE).toString()
+        val listOutput = runShellCommandWithOutput(
+            listOf("/system/bin/settings", "list", "--user", userId, "secure"),
+        )
+        if (!listOutput.isNullOrBlank()) {
+            return parseSecureSettingsList(listOutput)
+        }
         return AssistantSettingsState(
-            assistant = Settings.Secure.getString(resolver, SETTING_ASSISTANT),
-            voiceInteractionService = Settings.Secure.getString(resolver, SETTING_VOICE_INTERACTION_SERVICE),
-            assistStructureEnabled = Settings.Secure.getString(resolver, SETTING_ASSIST_STRUCTURE_ENABLED),
-            assistScreenshotEnabled = Settings.Secure.getString(resolver, SETTING_ASSIST_SCREENSHOT_ENABLED),
+            assistant = readSecureSettingViaShell(userId, SETTING_ASSISTANT),
+            voiceInteractionService = readSecureSettingViaShell(userId, SETTING_VOICE_INTERACTION_SERVICE),
+            assistStructureEnabled = readSecureSettingViaShell(userId, SETTING_ASSIST_STRUCTURE_ENABLED),
+            assistScreenshotEnabled = readSecureSettingViaShell(userId, SETTING_ASSIST_SCREENSHOT_ENABLED),
         )
     }
+
+    private fun readSecureSettingViaShell(userId: String, key: String): String? =
+        normalizeSettingsGetOutput(
+            runShellCommandWithOutput(listOf("/system/bin/settings", "get", "--user", userId, "secure", key)),
+        )
 
     private fun resolveGoogleVoiceInteractionComponent(): String? {
         val intent = Intent(ACTION_VOICE_INTERACTION_SERVICE).setPackage(GOOGLE_APP_PACKAGE)
@@ -139,7 +150,6 @@ class ShortcutUserService(private val context: Context) : IShortcutService.Stub(
             ),
         )
 
-        val resolver = shellContext.contentResolver
         val updates = listOf(
             SETTING_ASSISTANT to component,
             SETTING_VOICE_INTERACTION_SERVICE to component,
@@ -147,18 +157,11 @@ class ShortcutUserService(private val context: Context) : IShortcutService.Stub(
             SETTING_ASSIST_SCREENSHOT_ENABLED to "1",
         )
         for ((key, value) in updates) {
-            val written = try {
-                Settings.Secure.putString(resolver, key, value)
-            } catch (_: Exception) {
-                false
-            }
-            if (!written) {
-                check(
-                    runShellCommand(
-                        listOf("/system/bin/settings", "put", "secure", "--user", userId, key, value),
-                    ),
-                ) { "Failed to write secure setting $key" }
-            }
+            check(
+                runShellCommand(
+                    listOf("/system/bin/settings", "put", "--user", userId, "secure", key, value),
+                ),
+            ) { "Failed to write secure setting $key" }
         }
     }
 
@@ -208,9 +211,48 @@ class ShortcutUserService(private val context: Context) : IShortcutService.Stub(
             } else {
                 process.exitValue() == 0
             }
+        } catch (e: InterruptedException) {
+            process?.destroyForcibly()
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("Shell command interrupted", e)
         } catch (_: Exception) {
             process?.destroyForcibly()
             false
+        }
+    }
+
+    private fun runShellCommandWithOutput(command: List<String>, timeoutMs: Long = SHELL_READ_TIMEOUT_MS): String? {
+        var process: java.lang.Process? = null
+        return try {
+            process = ProcessBuilder(command)
+                .redirectError(File("/dev/null"))
+                .start()
+            val stream = process.inputStream
+            val buffer = ByteArrayOutputStream()
+            val reader = Thread {
+                try {
+                    stream.use { it.copyTo(buffer) }
+                } catch (_: Exception) {
+                }
+            }.apply {
+                isDaemon = true
+                start()
+            }
+            if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                reader.join(200L)
+                null
+            } else {
+                reader.join(500L)
+                if (process.exitValue() == 0) buffer.toString(Charsets.UTF_8.name()) else null
+            }
+        } catch (e: InterruptedException) {
+            process?.destroyForcibly()
+            Thread.currentThread().interrupt()
+            throw IllegalStateException("Shell command interrupted", e)
+        } catch (_: Exception) {
+            process?.destroyForcibly()
+            null
         }
     }
 
@@ -223,6 +265,7 @@ class ShortcutUserService(private val context: Context) : IShortcutService.Stub(
         const val SETTING_ASSIST_SCREENSHOT_ENABLED = "assist_screenshot_enabled"
         const val PER_USER_RANGE = 100_000
         const val SHELL_COMMAND_TIMEOUT_MS = 1_000L
+        const val SHELL_READ_TIMEOUT_MS = 2_000L
     }
 
     override fun destroy() {

@@ -130,3 +130,36 @@ private fun normalizeGoogleComponent(candidate: String): String? {
     val fullClass = if (classPart.startsWith(".")) "$GOOGLE_APP_PACKAGE$classPart" else classPart
     return "$prefix$fullClass"
 }
+
+/** Извлекает ключи ассистента из вывода `settings list --user <id> secure`. */
+internal fun parseSecureSettingsList(output: String): AssistantSettingsState {
+    var assistant: String? = null
+    var voiceInteractionService: String? = null
+    var assistStructureEnabled: String? = null
+    var assistScreenshotEnabled: String? = null
+
+    for (line in output.lineSequence()) {
+        val sep = line.indexOf('=')
+        if (sep <= 0) continue
+        val key = line.substring(0, sep).trim()
+        val value = normalizeSettingsGetOutput(line.substring(sep + 1))
+        when (key) {
+            "assistant" -> assistant = value
+            "voice_interaction_service" -> voiceInteractionService = value
+            "assist_structure_enabled" -> assistStructureEnabled = value
+            "assist_screenshot_enabled" -> assistScreenshotEnabled = value
+        }
+    }
+    return AssistantSettingsState(
+        assistant = assistant,
+        voiceInteractionService = voiceInteractionService,
+        assistStructureEnabled = assistStructureEnabled,
+        assistScreenshotEnabled = assistScreenshotEnabled,
+    )
+}
+
+/** Нормализует вывод `settings get`: пустые строки и буквальное `"null"` превращает в `null`. */
+internal fun normalizeSettingsGetOutput(output: String?): String? {
+    val trimmed = output?.trim() ?: return null
+    return if (trimmed.isEmpty() || trimmed == "null") null else trimmed
+}

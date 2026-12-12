@@ -207,4 +207,50 @@ class CircleToSearchCoordinatorTest {
             decodeCircleToSearchOutcome("unexpected:value"),
         )
     }
+
+    @Test
+    fun parseSecureSettingsListExtractsAssistantKeysAndTreatsMissingAsNull() {
+        val output = """
+            accessibility_enabled=0
+            assist_screenshot_enabled=0
+            assist_structure_enabled=0
+            assistant=com.openai.chatgpt/com.openai.feature.assistant.impl.AssistantVoiceInteractionService
+            voice_interaction_service=com.openai.chatgpt/com.openai.feature.assistant.impl.AssistantVoiceInteractionService
+            other_key=value=with=equals
+        """.trimIndent()
+
+        assertEquals(
+            AssistantSettingsState(
+                assistant = "com.openai.chatgpt/com.openai.feature.assistant.impl.AssistantVoiceInteractionService",
+                voiceInteractionService = "com.openai.chatgpt/com.openai.feature.assistant.impl.AssistantVoiceInteractionService",
+                assistStructureEnabled = "0",
+                assistScreenshotEnabled = "0",
+            ),
+            parseSecureSettingsList(output),
+        )
+
+        val partialOutput = """
+            assistant=$PREFERRED_GOOGLE_VOICE_SERVICE
+            voice_interaction_service=$PREFERRED_GOOGLE_VOICE_SERVICE
+        """.trimIndent()
+        assertEquals(
+            AssistantSettingsState(
+                assistant = PREFERRED_GOOGLE_VOICE_SERVICE,
+                voiceInteractionService = PREFERRED_GOOGLE_VOICE_SERVICE,
+                assistStructureEnabled = null,
+                assistScreenshotEnabled = null,
+            ),
+            parseSecureSettingsList(partialOutput),
+        )
+    }
+
+    @Test
+    fun normalizeSettingsGetOutputConvertsLiteralNullAndBlankToNull() {
+        assertNull(normalizeSettingsGetOutput(null))
+        assertNull(normalizeSettingsGetOutput(""))
+        assertNull(normalizeSettingsGetOutput("   \n"))
+        assertNull(normalizeSettingsGetOutput("null\n"))
+        assertEquals("0", normalizeSettingsGetOutput("0\n"))
+        assertEquals(PREFERRED_GOOGLE_VOICE_SERVICE, normalizeSettingsGetOutput(" $PREFERRED_GOOGLE_VOICE_SERVICE \n"))
+    }
 }

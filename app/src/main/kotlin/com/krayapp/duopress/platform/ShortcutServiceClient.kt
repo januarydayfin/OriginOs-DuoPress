@@ -35,7 +35,7 @@ internal class ShortcutServiceClient(
         .tag("duopress-shortcuts-${Process.myUid()}")
         .processNameSuffix("shortcuts")
         .daemon(false)
-        .version(3)
+        .version(4)
 
     private val connection = ShortcutServiceConnection(::bind, { it.asBinder().isBinderAlive })
 
