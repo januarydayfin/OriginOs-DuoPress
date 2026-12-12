@@ -18,11 +18,11 @@ import kotlinx.coroutines.flow.flow
  */
 internal class FakeTorchPlatform(
     initialState: TorchState? = null,
+    val selectedCameraId: String = "flash-camera",
     private val confirmCommand: (FakeTorchPlatform, TorchState) -> Unit = { platform, state ->
         platform.emitState(state = state)
     },
 ) : TorchPlatform {
-    val selectedCameraId = "flash-camera"
     val commands = mutableListOf<Pair<String, Boolean>>()
     val commandEvents = Channel<Boolean>(capacity = Channel.UNLIMITED)
     val subscribed = CompletableDeferred<Unit>()

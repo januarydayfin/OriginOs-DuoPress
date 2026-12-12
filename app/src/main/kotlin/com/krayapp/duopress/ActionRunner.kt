@@ -38,6 +38,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class ActionRunner private constructor() {
     companion object {
         private const val TORCH_STATUS_TIMEOUT_MS = 1_000L
+        private const val TORCH_CONFIRMATION_TIMEOUT_MS = 500L
         private const val TORCH_RESYNC_WINDOW_MS = 1_000L
         private val torchMutex = Mutex()
         private val unconfirmedTorchModes = mutableMapOf<String, UnconfirmedTorchMode>()
@@ -237,9 +238,11 @@ class ActionRunner private constructor() {
          * Сериализует чтение, переключение и подтверждение вспышки, не используя сохранённый флаг.
          *
          * После отправки команды подтверждение ожидается даже при отмене инициатора.
-         * Если подтверждение не пришло, запросы, начатые в пределах защитного окна,
-         * не переключают вспышку по противоположному снимку. После окна новый запрос
-         * снова принимает первый статус камеры.
+         * Если подтверждение не пришло при активном жесте, кэш `CameraManagerGlobal` считается
+         * устаревшим (на стороне `CameraService` вспышка уже была в целевом состоянии, поэтому
+         * коллбэк не пришёл) и выполняется пересинхронизация переключением в противоположное состояние.
+         * Если инициатор отменён до подтверждения, защитное окно не даёт немедленному повтору
+         * сработать по устаревшему снимку.
          *
          * @param context контекст для локализации статуса и записи журнала
          * @param sourceIntent исходное событие для журнала
@@ -284,7 +287,8 @@ class ActionRunner private constructor() {
                         }
                     }
                     try {
-                        val expected = when (initialState.await()) {
+                        val initial = initialState.await()
+                        val expected = when (initial) {
                             TorchState.On -> TorchState.Off
                             TorchState.Off -> TorchState.On
                             TorchState.Unavailable -> return@coroutineScope torchError(
@@ -310,16 +314,34 @@ class ActionRunner private constructor() {
                         unconfirmedTorchModes[cameraId] = UnconfirmedTorchMode(
                             state = expected,
                             retryAt = TimeSource.Monotonic.markNow() +
-                                (TORCH_STATUS_TIMEOUT_MS + TORCH_RESYNC_WINDOW_MS).milliseconds,
+                                (TORCH_CONFIRMATION_TIMEOUT_MS + TORCH_RESYNC_WINDOW_MS).milliseconds,
                         )
-                        val confirmed = withTimeoutOrNull(timeMillis = TORCH_STATUS_TIMEOUT_MS) {
-                            states.firstOrNull { it == expected }
+                        val confirmed = withTimeoutOrNull(timeMillis = TORCH_CONFIRMATION_TIMEOUT_MS) {
+                            states.firstOrNull { it == expected || it == TorchState.Unavailable }
                         }
-                        if (confirmed == null) {
-                            return@coroutineScope torchError(context = context, reason = R.string.log_torch_confirmation_timeout)
+                        when (confirmed) {
+                            expected -> {
+                                unconfirmedTorchModes.remove(key = cameraId)
+                                torchStatus(context = context, state = expected)
+                            }
+                            TorchState.Unavailable -> {
+                                unconfirmedTorchModes.remove(key = cameraId)
+                                torchError(context = context, reason = R.string.log_torch_unavailable)
+                            }
+                            else -> {
+                                // CameraService не шлёт onTorchStatusChanged, если вспышка уже была в expected
+                                // (протухший кэш CameraManagerGlobal после заморозки процесса).
+                                // Переключаем в initial: сервер реально меняет состояние, а кэш снова совпадает с ним.
+                                requestContext.ensureActive()
+                                unconfirmedTorchModes.remove(key = cameraId)
+                                platform.setTorchMode(
+                                    cameraId = cameraId,
+                                    enabled = initial == TorchState.On,
+                                    requestContext = requestContext,
+                                )
+                                torchStatus(context = context, state = initial)
+                            }
                         }
-                        unconfirmedTorchModes.remove(key = cameraId)
-                        context.getString(if (confirmed == TorchState.On) R.string.log_torch_on else R.string.log_torch_off)
                     } finally {
                         initialState.cancel()
                         subscription.cancel()
@@ -327,6 +349,9 @@ class ActionRunner private constructor() {
                 }
             }
         }
+
+        private fun torchStatus(context: Context, state: TorchState): String =
+            context.getString(if (state == TorchState.On) R.string.log_torch_on else R.string.log_torch_off)
 
         private fun torchError(context: Context, reason: Int): String =
             context.getString(R.string.log_torch_error, context.getString(reason))

@@ -159,29 +159,157 @@ class ActionRunnerTorchTest {
         }
     }
 
-    /** Немедленный повтор не отправляет команду, но после паузы свежего Off достаточно для включения. */
+    /** При протухшем кэше On (фактически Off) resync включает вспышку и восстанавливает переключение. */
     @Test
-    fun unconfirmedCommandTimesOutAndStaleSnapshotDoesNotRepeatIt() = runBlocking {
+    fun staleOnCacheResyncsAndTurnsFlashlightOn() = runBlocking {
+        withTimeout(timeMillis = 5_000) {
+            var realState = TorchState.Off
+            val platform = FakeTorchPlatform(
+                initialState = TorchState.On,
+                selectedCameraId = "stale-on-camera",
+                confirmCommand = { fake, requested ->
+                    if (realState != requested) {
+                        realState = requested
+                        // При resync в On кэш CameraManagerGlobal уже On, поэтому коллбэк не приходит.
+                        if (fake.commands.size > 2) fake.emitState(state = requested)
+                    }
+                },
+            )
+
+            val first = toggle(platform = platform)
+
+            assertEquals(
+                listOf(platform.selectedCameraId to false, platform.selectedCameraId to true),
+                platform.commands,
+            )
+            assertEquals(TorchState.On, realState)
+            assertEquals(context.getString(R.string.log_torch_on), first)
+            assertLogged(status = first)
+            assertTrue(platform.unsubscribed)
+
+            val second = toggle(platform = platform)
+
+            assertEquals(
+                listOf(
+                    platform.selectedCameraId to false,
+                    platform.selectedCameraId to true,
+                    platform.selectedCameraId to false,
+                ),
+                platform.commands,
+            )
+            assertEquals(TorchState.Off, realState)
+            assertEquals(context.getString(R.string.log_torch_off), second)
+            assertLogged(status = second)
+        }
+    }
+
+    /** При протухшем кэше Off (фактически On) resync выключает вспышку и восстанавливает переключение. */
+    @Test
+    fun staleOffCacheResyncsAndTurnsFlashlightOff() = runBlocking {
+        withTimeout(timeMillis = 5_000) {
+            var realState = TorchState.On
+            val platform = FakeTorchPlatform(
+                initialState = TorchState.Off,
+                selectedCameraId = "stale-off-camera",
+                confirmCommand = { fake, requested ->
+                    if (realState != requested) {
+                        realState = requested
+                        if (fake.commands.size > 2) fake.emitState(state = requested)
+                    }
+                },
+            )
+
+            val first = toggle(platform = platform)
+
+            assertEquals(
+                listOf(platform.selectedCameraId to true, platform.selectedCameraId to false),
+                platform.commands,
+            )
+            assertEquals(TorchState.Off, realState)
+            assertEquals(context.getString(R.string.log_torch_off), first)
+            assertLogged(status = first)
+            assertTrue(platform.unsubscribed)
+
+            val second = toggle(platform = platform)
+
+            assertEquals(
+                listOf(
+                    platform.selectedCameraId to true,
+                    platform.selectedCameraId to false,
+                    platform.selectedCameraId to true,
+                ),
+                platform.commands,
+            )
+            assertEquals(TorchState.On, realState)
+            assertEquals(context.getString(R.string.log_torch_on), second)
+            assertLogged(status = second)
+        }
+    }
+
+    /** Потеря доступности вспышки во время подтверждения завершается ошибкой без resync-команды. */
+    @Test
+    fun unavailableDuringConfirmationReturnsErrorWithoutResync() = runBlocking {
         withTimeout(timeMillis = 5_000) {
             val platform = FakeTorchPlatform(
                 initialState = TorchState.Off,
-                confirmCommand = { fake, state ->
-                    if (fake.commands.size > 1) fake.emitState(state = state)
+                selectedCameraId = "unavailable-confirm-camera",
+                confirmCommand = { fake, _ -> fake.emitState(state = TorchState.Unavailable) },
+            )
+
+            val status = toggle(platform = platform)
+
+            assertEquals(listOf(platform.selectedCameraId to true), platform.commands)
+            assertEquals(
+                context.getString(R.string.log_torch_error, context.getString(R.string.log_torch_unavailable)),
+                status,
+            )
+            assertLogged(status = status)
+            assertTrue(platform.unsubscribed)
+        }
+    }
+
+    /** Отмена запроса во время неподтверждённого ожидания не отправляет resync-команду. */
+    @Test
+    fun cancellationDuringUnconfirmedWaitDoesNotSendResync() = runBlocking {
+        withTimeout(timeMillis = 5_000) {
+            val logBefore = PrefsHelper.getLastTriggerLog(context = context)
+            val platform = FakeTorchPlatform(
+                initialState = TorchState.On,
+                selectedCameraId = "cancel-unconfirmed-camera",
+                confirmCommand = { _, _ -> },
+            )
+            val request = launch(start = CoroutineStart.UNDISPATCHED) { toggle(platform = platform) }
+
+            assertFalse(platform.commandEvents.receive())
+            request.cancelAndJoin()
+
+            assertEquals(listOf(platform.selectedCameraId to false), platform.commands)
+            assertEquals(logBefore, PrefsHelper.getLastTriggerLog(context = context))
+            assertTrue(platform.unsubscribed)
+        }
+    }
+
+    /** Ошибка при resync-переключении записывается в журнал как ошибка, а не успех. */
+    @Test
+    fun resyncFailureLogsErrorAndClosesSubscription() = runBlocking {
+        withTimeout(timeMillis = 5_000) {
+            val platform = FakeTorchPlatform(
+                initialState = TorchState.On,
+                selectedCameraId = "resync-error-camera",
+                confirmCommand = { fake, _ ->
+                    if (fake.commands.size == 2) throw IllegalStateException("camera busy")
                 },
             )
-            try {
-                val first = toggle(platform = platform)
-                val reason = context.getString(R.string.log_torch_confirmation_timeout)
-                assertEquals(context.getString(R.string.log_torch_error, reason), first)
-                assertLogged(status = first)
-                assertEquals(first, toggle(platform = platform))
-                assertEquals(listOf(platform.selectedCameraId to true), platform.commands)
-                assertEquals(context.getString(R.string.log_torch_on), toggle(platform = platform))
-                assertEquals(listOf(platform.selectedCameraId to true, platform.selectedCameraId to true), platform.commands)
-            } finally {
-                platform.emitState(state = TorchState.On)
-                assertEquals(context.getString(R.string.log_torch_off), toggle(platform = platform))
-            }
+
+            val status = toggle(platform = platform)
+
+            assertEquals(
+                listOf(platform.selectedCameraId to false, platform.selectedCameraId to true),
+                platform.commands,
+            )
+            assertEquals(context.getString(R.string.log_torch_error, "camera busy"), status)
+            assertLogged(status = status)
+            assertTrue(platform.unsubscribed)
         }
     }
 
